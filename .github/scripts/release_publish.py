@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -180,7 +181,13 @@ def publish(context, assets, git, github):
     draft = _find_owned_draft(context, releases)
     if draft is None:
         github.create_draft(context.tag, _draft_body(context))
-        draft = _find_owned_draft(context, github.list_releases())
+        # GitHub can take a moment to expose a just-created draft through the
+        # releases list. Retry briefly instead of failing a whole release.
+        for attempt in range(5):
+            draft = _find_owned_draft(context, github.list_releases())
+            if draft is not None:
+                break
+            time.sleep(1 + attempt)
         if draft is None:
             raise ReleaseError("New release draft was not found")
     _, interrupted = _classify_draft_assets(context, draft, asset_dir)
