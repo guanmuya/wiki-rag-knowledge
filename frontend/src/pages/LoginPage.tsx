@@ -205,12 +205,13 @@ export default function LoginPage() {
               autoComplete="current-password"
             />
           </Field>
-          <Field label="新密码" hint="至少 10 位，包含大写、小写、数字、符号中的三类" required>
+          <Field label="新密码" required>
             <TextInput
               type="password"
               value={newPwd}
               onChange={(e) => setNewPwd(e.target.value)}
               autoComplete="new-password"
+              placeholder="至少 10 位，含大写、小写、数字、符号三类"
             />
           </Field>
           <Field label="确认新密码" required>
