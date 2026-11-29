@@ -226,19 +226,19 @@ export function ModelFormModal({
           <option value="vision">视觉模型 vision</option>
         </Select>
       </Field>
-      <Field label="模型名" required hint="供应商侧的真实模型标识，例如 gpt-4o-mini">
+      <Field label="模型名" required>
         <TextInput
           value={mModel}
           onChange={(e) => setMModel(e.target.value)}
-          placeholder="gpt-4o-mini"
           className="mono"
+          placeholder="供应商侧的真实模型标识，例如 gpt-4o-mini"
         />
       </Field>
-      <Field label="显示名" hint="用于界面展示，留空则显示模型名">
-        <TextInput value={mLabel} onChange={(e) => setMLabel(e.target.value)} placeholder="例如：主对话模型" />
+      <Field label="显示名">
+        <TextInput value={mLabel} onChange={(e) => setMLabel(e.target.value)} placeholder="留空则显示模型名，例如：主对话模型" />
       </Field>
       {mPurpose === 'embedding' ? (
-        <Field label="向量维度" hint="与模型输出维度一致，例如 text-embedding-3-small 为 1536">
+        <Field label="向量维度">
           <TextInput
             value={mDim}
             onChange={(e) => setMDim(e.target.value.replace(/[^0-9]/g, ''))}
