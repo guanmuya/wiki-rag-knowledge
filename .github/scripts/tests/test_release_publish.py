@@ -149,6 +149,29 @@ class PublishTests(unittest.TestCase):
         self.assertNotEqual(attempt.returncode, 0)
         self.assertIn("tag push", attempt.stderr)
 
+    def test_pull_request_dry_run_validates_assets_without_touching_github(self):
+        script = Path(publish.__file__)
+        env = {**os.environ, "GITHUB_EVENT_NAME": "pull_request", "GITHUB_REF_TYPE": "branch",
+               "GITHUB_REF_NAME": "123/merge", "DRY_RUN": "1", "RELEASE_VERSION": "1.0.23",
+               "GH_TOKEN": "", "PATH": ""}
+        verify = subprocess.run([sys.executable, str(script), "verify-assets", "--assets-dir", str(self.assets)], env=env, capture_output=True, text=True)
+        self.assertEqual(verify.returncode, 0, verify.stderr)
+        self.assertIn("Dry-run", verify.stdout)
+        attempt = subprocess.run([sys.executable, str(script), "publish", "--assets-dir", str(self.assets)], env=env, capture_output=True, text=True)
+        self.assertNotEqual(attempt.returncode, 0)
+        self.assertIn("tag push", attempt.stderr)
+
+    def test_pull_request_dry_run_rejects_missing_or_inconsistent_assets(self):
+        script = Path(publish.__file__)
+        env = {**os.environ, "GITHUB_EVENT_NAME": "pull_request", "GITHUB_REF_TYPE": "branch",
+               "DRY_RUN": "1", "RELEASE_VERSION": "1.0.23"}
+        (self.assets / "wiki-rag-knowledge-1.0.23-x64-setup.exe").unlink()
+        verify = subprocess.run([sys.executable, str(script), "verify-assets", "--assets-dir", str(self.assets)], env=env, capture_output=True, text=True)
+        self.assertNotEqual(verify.returncode, 0)
+        env["RELEASE_VERSION"] = "1.0.24"
+        verify = subprocess.run([sys.executable, str(script), "verify-assets", "--assets-dir", str(self.assets)], env=env, capture_output=True, text=True)
+        self.assertNotEqual(verify.returncode, 0)
+
     def test_publishes_only_verified_assets_with_public_notes(self):
         publish.publish(self.context(), self.assets, self.git, self.github)
         release = self.release()

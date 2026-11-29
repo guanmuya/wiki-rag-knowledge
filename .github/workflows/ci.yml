@@ -178,7 +178,6 @@ jobs:
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: 'utf-8'
-      RELEASE_VERSION: ${{ needs.release-check.outputs.version }}
     steps:
       - name: 检出本次提交
         uses: actions/checkout@v4
@@ -227,7 +226,30 @@ jobs:
         working-directory: frontend
         run: node scripts/build.mjs
 
+      - name: 接收发布版本号
+        id: version
+        shell: bash
+        # tag 推送 / 发版分支取「核对发布版本」算好的版本；PR / 手动运行取工作区版本号，只用于演练核对。
+        env:
+          FROM_CHECK: ${{ needs.release-check.outputs.version }}
+        run: |
+          version="$FROM_CHECK"
+          if [ -z "$version" ]; then
+            version=$(node -p "require('./frontend/package.json').version")
+          fi
+          case "$version" in
+            ''|[!0-9]*|*[!0-9.]*)
+              echo "没有可用的版本号"
+              exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "本次版本号：$version"
+
       - name: 核对安装包及更新文件
+        env:
+          # PR / 手动运行没有 tag：走演练分支，只核对产物，不读发布说明、不碰 GitHub、不打标签。
+          DRY_RUN: ${{ github.event_name != 'push' && '1' || '' }}
         run: .\.venv\Scripts\python.exe .github/scripts/release_publish.py verify-assets
 
       - name: 实际安装并检查应用
