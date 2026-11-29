@@ -45,7 +45,7 @@ export function ModelGroups({
         {models.length === 0 ? (
           <EmptyState
             title="还没有配置模型"
-            hint="按用途添加：对话模型（llm）、向量模型（embedding）、视觉模型（vision）。"
+            hint="按用途添加：对话、向量或视觉。"
           />
         ) : (
           PURPOSE_ORDER.map((purpose) => {

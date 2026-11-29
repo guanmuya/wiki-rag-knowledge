@@ -87,7 +87,7 @@ export function AuditPanel({
         ) : items.length === 0 ? (
           <EmptyState
             title="暂无审计记录"
-            hint="登录、上传文档、调整授权、修改模型等操作都会记录在这里。"
+            hint="登录、上传、授权与模型改动都会记录在这里。"
           />
         ) : (
           <div className="table-wrap">
