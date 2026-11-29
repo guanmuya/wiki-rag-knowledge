@@ -26,7 +26,7 @@ export function ProviderTable({
         {providers.length === 0 ? (
           <EmptyState
             title="还没有配置供应商"
-            hint="先添加供应商的 API 地址和 Key，再添加具体模型。"
+            hint="先加供应商，再加模型。"
             action={
               <Button size="sm" variant="primary" onClick={onCreate}>
                 添加供应商

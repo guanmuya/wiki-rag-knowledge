@@ -188,12 +188,14 @@ export function DiscoverModal({ discover }: { discover: Discover }) {
           {discoverRows.length === 0 ? (
             <EmptyState
               title="没有探测到可用模型"
-              hint="确认 Base URL、API Key 与协议是否匹配；也可以直接手动添加模型。"
+              hint="确认地址、Key 与协议；或手动添加模型。"
             />
           ) : (
             <>
+              {/* Issue #85：后半句「没设默认就会被自动采用」是会改变行为的后果，保留并前移；
+                  前半句「列表里可能有不能用的模型」删除。 */}
               <p className="small muted" style={{ marginBottom: 10 }}>
-                供应商列表可能包含不支持问答或向量的模型，请核对用途后勾选。若当前用途未设置默认模型，导入的新模型可能自动用于后续请求；可先关闭此窗口并设置默认模型。
+                未设默认模型的用途，导入的模型会被直接采用。
               </p>
               <div className="row" style={{ gap: 10, marginBottom: 8 }}>
                 <button
