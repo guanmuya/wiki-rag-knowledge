@@ -61,7 +61,7 @@ export default function UsagePage() {
       <div className="page-head usage-heading">
         <div>
           <h1>用量概览</h1>
-          <p className="sub">本应用记录的知识库处理、问答与个人 Agent 执行；金额是按参考单价估算出来的值。</p>
+          <p className="sub">知识库处理、问答与个人 Agent 执行</p>
         </div>
         <div className="spacer" />
         <div className="page-head-actions usage-actions">
@@ -95,7 +95,7 @@ export default function UsagePage() {
       </div>
 
       <div className="usage-toolbar">
-        <span className="usage-timezone">按 UTC 日期统计</span>
+        <span className="usage-timezone">按 UTC 日期统计 · 金额为按参考单价的估算</span>
         {loading && data ? <span className="usage-refreshing" role="status">正在刷新…</span> : null}
       </div>
 
@@ -120,31 +120,10 @@ export default function UsagePage() {
           <UsageTrend data={data} />
           <UsageBreakdown data={data} />
 
-          <footer className="usage-footer">
-            <div>
-              <strong>统计范围</strong>
-              <p>
-                只汇总本应用保留的知识库处理流水、成功保存的问答，以及状态为成功的个人 Agent
-                执行；检索调试、连接测试、失败或中断的调用不在其中。日期按 UTC 统计，离线操作不会产生供应商费用。
-              </p>
-            </div>
-            <div>
-              <strong>费用口径</strong>
-              <p>
-                金额 = 输入 Token × 输入单价 + 输出 Token × 输出单价，按每 100 万 token
-                的美元参考价估算，只对能找到单价的记录计算；向量 Token 一律不参与金额。这是估算值，不是账单、余额或实际支出。
-              </p>
-            </div>
-            <div>
-              <strong>未收录的维度</strong>
-              <p>
-                接口没有返回、这里也不推算：缓存命中、首字延迟与总耗时、生成速度、失败与重试次数、供应商与账号拆分、逐条调用明细、人民币换算。
-              </p>
-              <p>
-                供应商可能不返回 Token 数，失败或中断的调用也可能消耗用量，所以这些数字不能当作完整用量。
-              </p>
-            </div>
-          </footer>
+          {/* 说明文字口径见 Issue #85：统计与费用口径只说一次，不再分栏重复。 */}
+          <p className="usage-notes">
+            只汇总本应用保留的知识库处理流水、成功保存的问答和成功的个人 Agent 执行，检索调试、连接测试与失败调用不算；金额 = 输入 Token × 输入单价 + 输出 Token × 输出单价，按每百万 Token 的美元参考价估算，向量 Token 不参与，不是账单或实际支出。
+          </p>
         </>
       ) : null}
 

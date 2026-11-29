@@ -1,4 +1,4 @@
-/* 管理员用量页：指标卡 → 趋势图 → 来源/核心表 → 页脚口径，外加单价弹窗。
+/* 管理员用量页：指标卡 → 趋势图 → 来源/核心表 → 一行口径说明，外加单价弹窗。
    颜色只用 styles/01-tokens-base.css 的令牌（含本文件这几个序列色别名），
    不写内联色值（图表颜色也一律靠类名，见 UsageTrend.tsx 的注释）。 */
 .usage-page {
@@ -155,10 +155,8 @@ svg polyline.usage-chart-calls { fill: none; stroke: var(--usage-series-calls); 
 .table.usage-numeric th:first-child,
 .table.usage-numeric td:first-child { text-align: left; white-space: nowrap; }
 
-/* ---------------------------------------------------------------- 页脚口径 */
-.usage-footer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 2px 2px 4px; }
-.usage-footer strong { display: block; margin-bottom: 4px; color: var(--c-text-secondary); font-size: 12px; }
-.usage-footer p { margin: 0 0 6px; color: var(--c-text-muted); font-size: 11.5px; line-height: 1.7; }
+/* ---------------------------------------------------------------- 口径说明 */
+.usage-notes { margin: 0; padding: 2px 2px 4px; color: var(--c-text-muted); font-size: 11.5px; line-height: 1.7; }
 
 /* ---------------------------------------------------------------- 模型单价面板 */
 .pricing-note {
@@ -216,7 +214,6 @@ svg polyline.usage-chart-calls { fill: none; stroke: var(--usage-series-calls); 
   .usage-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .usage-metric:nth-child(4) { border-left: 0; }
   .usage-metric:nth-child(n + 4) { border-top: 1px solid var(--c-border); }
-  .usage-footer { grid-template-columns: 1fr; gap: 12px; }
 }
 @media (max-width: 600px) {
   .usage-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
