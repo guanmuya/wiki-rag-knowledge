@@ -11,7 +11,7 @@ name: CI
 # 与本地命令完全一致，见 README.md §9。
 on:
   push:
-    branches: [master]
+    branches: [master, 'release/*']
     tags: ['v*']
   pull_request:
     branches: [master]
@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+# 发版分支（refs/heads/release/vX.Y.Z）：只跑「核对版本 → 出安装包并真装一遍 → 打 tag 发版」，
+# 跳过合并进 master 的那五项检查——同一代码在开 PR 时已经跑过，切分支只改了版本号与发布说明。
+# 发版不再单提一个改版本的 PR、再重跑一遍全套测试，只加一个 tag 上的打包作业。PR、master、tag 上的行为不变。
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/') }}
@@ -27,6 +31,8 @@ concurrency:
 jobs:
   ci:
     name: 后端测试 + 前端类型检查、构建与自动化测试
+    if: >-
+      github.event_name != 'push' || !startsWith(github.ref, 'refs/heads/release/')
     # 本项目是 Windows 桌面程序，测试基线（passed / skipped 的具体数字以 docs/FACTS.md §2 为准）
     # 由 windows-latest 与本地一致的依赖集合产出；基线数字的事实源是 docs/FACTS.md §2。
     runs-on: windows-latest
@@ -125,7 +131,10 @@ jobs:
   release-check:
     name: 核对发布版本
     needs: ci
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    # 版本核对本身很便宜，宁可多跑也不让任何情况被跳过：ci 被跳过（release 分支）、成功、失败都照跑。
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -158,7 +167,12 @@ jobs:
 
   package:
     name: 构建并验证 Windows 安装包
-    needs: release-check
+    needs: [release-check, ci]
+    # 发版分支上 ci 被跳过，用 always() 放行；'success' 与 'skipped' 都算通过。
+    if: >-
+      always() && !cancelled() &&
+      contains(fromJSON('["success", "skipped"]'), needs.release-check.result) &&
+      contains(fromJSON('["success", "skipped"]'), needs.ci.result)
     runs-on: windows-latest
     timeout-minutes: 90
     env:

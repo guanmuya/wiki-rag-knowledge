@@ -427,6 +427,10 @@ cd frontend && pnpm test
 > 的必需状态检查（这属于仓库设置，无法写进文件）。手动运行 workflow 会额外构建并检查
 > 安装包，供演练使用，不会发布；推送正式版本标签才会触发自动发布。
 
+> **发版分支**：合并好内容的 PR 后，在 master 上改版本号与 `docs/RELEASE_NOTES_vX.Y.Z.md`，
+> 推 `git push origin HEAD:release/vX.Y.Z`——该分支**跳过五项检查**，只核对版本 → 构建安装包并真装一遍
+> → 推送标签 → 自动发布（五项检查在合并 master 的 PR 上已经跑过）。其它分支、PR 与 tag 上的行为不变。
+
 实验数据采集（后端需已启动）：
 
 ```bash
