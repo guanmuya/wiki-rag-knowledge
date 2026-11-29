@@ -168,25 +168,20 @@ export default function SettingsTab({
                 placeholder="说明该知识库收录的内容范围"
               />
             </Field>
-            <Field
-              label="检索模式"
-              hint={
-                mode === 'wiki'
-                  ? (kb.stats?.wiki_page_count ?? 0) > 0
-                    ? 'Wiki 增强：问答优先检索 Wiki 章节；如需更新现有页面，可手动重建。'
-                    : 'Wiki 增强：首次页面在已有分块时保存后自动生成，否则随文档入库生成；未就绪时回退分块。'
-                  : '基础分块：问答按文本分块检索。'
-              }
-            >
+            {/* 说明文字口径见 Issue #85：模式说明跟着选项走，已有的 Wiki 页另行提示。 */}
+            <Field label="检索模式">
               <Select
                 value={mode}
                 onChange={(e) => setMode(e.target.value as KbMode)}
                 disabled={!isAdmin}
               >
-                <option value="basic">基础分块</option>
-                <option value="wiki">Wiki 增强</option>
+                <option value="basic">基础分块 · 按文本分块检索</option>
+                <option value="wiki">Wiki 增强 · 问答优先检索 Wiki 章节</option>
               </Select>
             </Field>
+            {mode === 'wiki' && (kb.stats?.wiki_page_count ?? 0) > 0 ? (
+              <div className="small muted">已有 Wiki 页面会保留；要按新内容更新，可手动重建。</div>
+            ) : null}
             {isAdmin ? (
               <div className="row">
                 <Button variant="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>

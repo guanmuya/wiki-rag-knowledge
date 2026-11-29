@@ -6,7 +6,6 @@ import { PROTOCOL_OPTIONS } from '../../types'
 import { errorText } from '../../utils'
 import { Button, ConfirmDialog, Field, Modal, Select, TextInput } from '../../components/ui'
 import {
-  PROTOCOL_HINT,
   PROVIDER_PRESETS,
   normalizedProviderBase,
   protocolOf,
@@ -183,7 +182,7 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
       >
         {pError ? <div className="login-error">{pError}</div> : null}
         {providerModal === 'create' ? (
-          <Field label="供应商预设" hint="直连供应商 API，填入后仍可修改；模型列表取决于供应商。">
+          <Field label="供应商预设">
             <Select
               value={pPreset}
               onChange={(e) => {
@@ -222,18 +221,18 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             autoFocus
           />
         </Field>
-        <Field label="Base URL" required hint="接口根地址，例如 https://api.openai.com/v1">
+        <Field label="Base URL" required>
           <TextInput
             value={pBase}
             onChange={(e) => {
               setPBase(e.target.value)
               setPPreset('')
             }}
-            placeholder="https://api.openai.com/v1"
             className="mono"
+            placeholder="接口根地址，例如 https://api.openai.com/v1"
           />
         </Field>
-        <Field label="API 协议" required hint={PROTOCOL_HINT[pProtocol]}>
+        <Field label="API 协议" required>
           <Select
             value={pProtocol}
             onChange={(e) => {
@@ -242,7 +241,7 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             }}
           >
             {PROTOCOL_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
+              <option key={opt.value} value={opt.value} title={opt.hint}>
                 {opt.label}
               </option>
             ))}

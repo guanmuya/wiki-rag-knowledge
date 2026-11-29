@@ -105,7 +105,7 @@ export function PluginPanel({
         </div>
 
         <div className="divider" />
-        <Field label="插件目录" hint="把 JSON 清单放到这里，点「重新扫描」即可出现。">
+        <Field label="插件目录">
           <div className="row">
             <TextInput readOnly value={pluginDir} onFocus={(e) => e.currentTarget.select()} />
             <Button
@@ -121,6 +121,7 @@ export function PluginPanel({
             </Button>
           </div>
         </Field>
+        <div className="small muted">把 JSON 清单放进上面的目录，点「重新扫描」即可出现。</div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span className="tiny muted">示例清单（可复制后改）</span>
           <Button variant="ghost" size="sm" onClick={() => void copyPluginExample()}>复制示例</Button>
