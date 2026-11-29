@@ -332,6 +332,12 @@ def main():
         verify_assets(version, args.assets_dir)
         print("Release assets validated")
         return
+    if args.action == "verify-assets" and os.environ.get("DRY_RUN") == "1":
+        version = os.environ.get("RELEASE_VERSION", "")
+        parse_tag("v" + version)
+        verify_assets(version, args.assets_dir)
+        print(f"Dry-run release assets validated for {version}")
+        return
     if not tag_push:
         raise ReleaseError("Release commands require a tag push event")
     tag = os.environ.get("GITHUB_REF_NAME", "")
