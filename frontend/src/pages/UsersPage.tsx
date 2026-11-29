@@ -386,7 +386,7 @@ export default function UsersPage() {
         </div>
 
         {role === 'employee' ? (
-          <Field label="知识库授权" hint="勾选后可选择 read（可读）或 manage（可管理）">
+          <Field label="知识库授权">
             {kbs.length === 0 ? (
               <div className="small muted">暂无可授权的知识库</div>
             ) : (
@@ -445,7 +445,7 @@ export default function UsersPage() {
         <Field label="显示名">
           <TextInput value={editDisplay} onChange={(e) => setEditDisplay(e.target.value)} />
         </Field>
-        <Field label="角色" hint="系统至少保留一个可用管理员">
+        <Field label="角色">
           <Select value={editRole} onChange={(e) => setEditRole(e.target.value as Role)}>
             <option value="employee">普通员工</option>
             <option value="admin">管理员</option>

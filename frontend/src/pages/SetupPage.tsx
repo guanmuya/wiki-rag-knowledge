@@ -136,7 +136,8 @@ export default function SetupPage() {
         {error ? <div className="login-error">{error}</div> : null}
 
         <form onSubmit={submit}>
-          <Field label="企业名称" hint="显示在侧边栏标题，可留空">
+          {/* 说明文字口径见 Issue #85：不放复述 label 的小字，补充信息进 placeholder。 */}
+          <Field label="企业名称">
             <TextInput
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
@@ -153,11 +154,11 @@ export default function SetupPage() {
               autoComplete="username"
             />
           </Field>
-          <Field label="显示名称" hint="可留空，默认「系统管理员」">
+          <Field label="显示名称">
             <TextInput
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="例如：张管理"
+              placeholder="可留空，默认「系统管理员」"
             />
           </Field>
           <Field label="密码" required hint="至少 10 位，包含大写、小写、数字、符号中的至少三类">
