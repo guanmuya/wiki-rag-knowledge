@@ -181,8 +181,11 @@ jobs:
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: 'utf-8'
-      RELEASE_VERSION: ${{ needs.release-check.outputs.version }}
     steps:
+      # 版本号在下面「接收发布版本号」一步统一得出，写进 GITHUB_ENV，构建 / 核对 / 真装冒烟都用它：
+      #   - 发版分支、tag：取 release-check 算好的版本；
+      #   - PR：release-check 不跑，取工作区版本号，用于演练核对；
+      #   - 没有任何版本号（手动演练）：后面的版本相关步骤跳过，本作业只留构建产物。
       - name: 检出本次提交
         uses: actions/checkout@v4
         with:
@@ -230,25 +233,27 @@ jobs:
         working-directory: frontend
         run: node scripts/build.mjs
 
-      # 发版分支上本作业要尾接自动发布，版本由 release-check 给；PR 上没有 release-check，
-      # 由下面这一步从工作区版本号核对。没有版本号的原因只有一种：本作业没产出可发的包。
-      # （中途重跑本作业时 release-check 会被跳过，所以两处都查。）
       - name: 接收发布版本号
         id: version
         shell: bash
-        # 需要一个版本号才能核对产物。其它情况下（PR、手动演练）本作业也应当跑完并留档，
-        # 所以下面两步的 if 写的是 always() && ... ：本步骤被跳过时 both 都不跑，但作业不会因 skipped 计为失败。
+        # 这一步放在构建之后：中途单独重跑本作业时 release-check 会被跳过，FROM_CHECK 为空，
+        # 这时按事件类型决定走「演练」还是「缺版本号」；构建产物在不在不影响这一步的判断。
         env:
           FROM_CHECK: ${{ needs.release-check.outputs.version }}
+          FROM_WORKTREE: ${{ needs.release-check.result != 'success' && github.event_name != 'push' && '1' || '' }}
         run: |
           version="$FROM_CHECK"
-          if [ -z "$version" ] && [ "$GITHUB_EVENT_NAME" != "push" ]; then
-            version="$RELEASE_VERSION"
+          if [ -z "$version" ] && [ "$FROM_WORKTREE" = "1" ]; then
+            version=$(node -p "require('./frontend/package.json').version")
           fi
           case "$version" in
-            ''|[!0-9]*|*[!0-9.]*) echo "没有可发布的版本号：发版分支没构建完（重跑后先重跑整个运行），PR 上只是演练打包" ; exit 0 ;;
+            ''|[!0-9]*|*[!0-9.]*)
+              echo "没有可发布的版本号：发版分支没构建完（重跑后先重跑整个运行），PR / 手动演练只留构建产物"
+              echo "version=" >> "$GITHUB_OUTPUT"
+              exit 0 ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: 核对安装包及更新文件
         if: success() && steps.version.outputs.version != ''

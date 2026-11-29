@@ -66,5 +66,10 @@ tag 推送或手动运行，而 `RELEASE_VERSION` 只由 `release-check`（tag �
   产物做 `verify_assets`，不读发布说明、不访问 GitHub、不打标签。
 - 两条单测覆盖：PR 演练通过且不触碰 GitHub；缺产物时拒绝。
 
-仍未实测的路径：**PR 上真正构建安装包、再走 dry_run 校验**。这是本次修正后新增的一条路径，
-要等本 PR 推送修正后的运行确认；在这之前不写「已通过」。
+第二次运行（run `46261069226`，commit `1ad085b`）：五项检查绿；`package` 里构建安装包、
+dry_run 核对产物**都通过**，卡在下一步「实际安装并检查应用」——
+`Invalid release smoke-test environment`，因为冒烟脚本要 `RELEASE_VERSION`，而它原先只来自
+`release-check`（PR 上为空）。作业级 env 取不到步骤输出，改为「接收发布版本号」一步同时写
+`GITHUB_OUTPUT` 与 `GITHUB_ENV`，构建 / 核对 / 冒烟共用；PR 上取工作区版本号。
+
+第三次运行起，PR 上 `package` 作业会真的构建、校验并安装一遍。这一条在第三次运行之前仍不算已通过。
