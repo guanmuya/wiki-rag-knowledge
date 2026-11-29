@@ -24,8 +24,8 @@ owner 在飞书里定了：**去掉合并之后的重跑，发版只打包发布
 - PR、master push、tag push、`workflow_dispatch` 的行为不变。
 - `package` 新增「接收发布版本号」一步：tag / 发版分支取 `release-check` 的版本，PR / 手动运行取工作区
   `package.json`；PR / 手动运行下 `verify-assets` 走新增的 `DRY_RUN=1` 分支（只核对产物，不读发布说明、
-  不碰 GitHub、不打标签）。PR #103 第一次运行 PR 上 `package` 失败，就是因为这一步原先只存在于已关掉的
-  #100 里、没跟着过来；补上后 PR 上也有真实的打包演练。
+  不碰 GitHub、不打标签）。这条 PR 第一次运行时 PR 上的 `package` 失败，就是因为这一步原先只存在于
+  已关掉的 #100 里、没跟着过来；补上后 PR 上也有真实的打包演练。
 
 流程：内容在 PR 上跑完五项检查并合并 → master 上改版本号 + 发布说明 → 推 `release/vX.Y.Z` →
 （只不跑测试的）核对版本 → 打包并真装 → 打 tag → 自动发布。
