@@ -138,6 +138,24 @@ class PublishTests(unittest.TestCase):
         (self.root / "backend" / "app" / "main.py").write_text('VERSION = "1.0.22"\n', encoding="utf-8")
         with self.assertRaises(ReleaseError):
             publish.preview_version(self.root)
+
+    def test_pull_request_dry_run_validates_assets_with_current_version(self):
+        (self.root / "frontend" / "package.json").write_text(json.dumps({"version": "1.0.24"}), encoding="utf-8")
+        (self.root / "backend" / "app" / "main.py").write_text('VERSION = "1.0.24"\n', encoding="utf-8")
+        name = "wiki-rag-knowledge-1.0.24-x64-setup.exe"
+        payload = (self.assets / "wiki-rag-knowledge-1.0.23-x64-setup.exe").read_bytes()
+        digest = base64.b64encode(hashlib.sha512(payload).digest()).decode("ascii")
+        (self.assets / name).write_bytes(payload)
+        (self.assets / (name + ".blockmap")).write_bytes(b"blockmap")
+        (self.assets / "latest.yml").write_text(
+            f'version: "1.0.24"\nfiles:\n  - url: {name}\n    sha512: {digest}\n    size: {len(payload)}\n'
+            f'path: {name}\nsha512: {digest}\n', encoding="utf-8",
+        )
+        self.assertEqual(publish.dry_run(self.assets, self.root), "1.0.24")
+        self.assertEqual(self.github.list_calls, 0, "演练不得访问 GitHub")
+        (self.assets / name).unlink()
+        with self.assertRaises(ReleaseError):
+            publish.dry_run(self.assets, self.root)
         self.assertIsNone(self.release())
 
     def test_manual_ci_can_validate_assets_but_cannot_publish(self):

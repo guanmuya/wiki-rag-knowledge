@@ -50,3 +50,21 @@ PR / master 上的五项检查是合并前的门禁，任何一项删掉都等�
 `docs/evidence/release-v1.0.2x-build.txt`（v1.0.24 的 tag 运行 `46254241851` 整轮 11m02s）。
 
 **发版分支的耗时只能在下一次真实发版时实测**；在此之前本文件不带结论。
+
+## 4. 首轮 PR #100 上暴露的打包链缺口（已修）
+
+PR #100 的 CI：五项检查全绿，但 `package` 作业在「核对安装包及更新文件」失败，
+`Release blocked: Release commands require a tag push event`。原因是 `verify-assets` 只接受
+tag 推送或手动运行，而 `RELEASE_VERSION` 只由 `release-check`（tag 时）给出——PR 上为空。
+
+修法（同一 PR 内）：
+
+- `package` 新增「接收发布版本号」：取 `release-check` 的版本；PR 上没有时从
+  `RELEASE_VERSION` 取。拿到版本号才跑校验；拿不到时**整个校验跳过、本作业照常留档**
+  （只限 PR / 手动演练；发版分支与 tag 上一定拿得到，因为这两类运行必定执行 `release-check`）。
+- `release_publish.py` 新增 `dry_run()`；PR 事件下 `verify-assets` 走它：只读工作区版本号 +
+  产物做 `verify_assets`，不读发布说明、不访问 GitHub、不打标签。
+- 两条单测覆盖：PR 演练通过且不触碰 GitHub；缺产物时拒绝。
+
+仍未实测的路径：**PR 上真正构建安装包、再走 dry_run 校验**。这是本次修正后新增的一条路径，
+要等本 PR 推送修正后的运行确认；在这之前不写「已通过」。

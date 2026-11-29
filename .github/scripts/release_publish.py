@@ -90,6 +90,28 @@ def _write_version(version):
             stream.write(f"version={version}\n")
 
 
+def dry_run(assets, root):
+    """PR 上演练打包产物：只核对安装包与更新文件，不读发布说明、不碰 GitHub、不打标签。
+
+    为什么单独一条而不是放宽 verify-assets：`verify-assets` 与 `preflight` 都按
+    `GITHUB_REF_NAME`（vX.Y.Z）找 `docs/RELEASE_NOTES_vX.Y.Z.md`，只适用于 tag 推送。
+    发版分支（release/vX.Y.Z）上构建出的安装包也必须校验一次，所以拿工作区当前版本号
+    （`base` 分支上的版本本就应当是目标版本）来核对 `verify_assets`。
+    """
+    root = Path(root)
+    try:
+        version = json.loads((root / "frontend" / "package.json").read_text(encoding="utf-8"))["version"]
+        backend = (root / "backend" / "app" / "main.py").read_text(encoding="utf-8")
+    except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise ReleaseError("Could not read version files") from exc
+    if not isinstance(version, str):
+        raise ReleaseError("Invalid frontend version")
+    check_release_version("v" + version, version, backend, [])
+    verify_assets(version, assets)
+    print(f"Dry-run release assets validated for {version}")
+    return version
+
+
 def _draft_body(context):
     return context.notes + f"\n\n<!-- automated-release tag={context.tag} sha={context.sha} run={context.run_id} -->"
 
@@ -325,6 +347,10 @@ def main():
         version = preview_version(Path.cwd())
         _write_version(version)
         print(f"Non-publishing CI preview for {version}")
+        return
+    if args.action == "verify-assets" and event == "pull_request":
+        version = dry_run(args.assets_dir, Path.cwd())
+        _write_version(version)
         return
     if args.action == "verify-assets" and event == "workflow_dispatch":
         version = os.environ.get("RELEASE_VERSION", "")

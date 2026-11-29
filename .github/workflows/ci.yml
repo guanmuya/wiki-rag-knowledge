@@ -168,6 +168,8 @@ jobs:
   package:
     name: 构建并验证 Windows 安装包
     needs: [release-check, ci]
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     # 发版分支上 ci 被跳过（上面那个 if），这里用 always() 放行；值可能是 'success' 或 'skipped'，
     # 两者都算通过——「被跳过」只发生在 release 分支，而那儿根本没跑 ci。
     if: >-
@@ -228,7 +230,34 @@ jobs:
         working-directory: frontend
         run: node scripts/build.mjs
 
+      # 发版分支上本作业要尾接自动发布，版本由 release-check 给；PR 上没有 release-check，
+      # 由下面这一步从工作区版本号核对。没有版本号的原因只有一种：本作业没产出可发的包。
+      # （中途重跑本作业时 release-check 会被跳过，所以两处都查。）
+      - name: 接收发布版本号
+        id: version
+        shell: bash
+        # 需要一个版本号才能核对产物。其它情况下（PR、手动演练）本作业也应当跑完并留档，
+        # 所以下面两步的 if 写的是 always() && ... ：本步骤被跳过时 both 都不跑，但作业不会因 skipped 计为失败。
+        env:
+          FROM_CHECK: ${{ needs.release-check.outputs.version }}
+        run: |
+          version="$FROM_CHECK"
+          if [ -z "$version" ] && [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            version="$RELEASE_VERSION"
+          fi
+          case "$version" in
+            ''|[!0-9]*|*[!0-9.]*) echo "没有可发布的版本号：发版分支没构建完（重跑后先重跑整个运行），PR 上只是演练打包" ; exit 0 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: 核对安装包及更新文件
+        if: success() && steps.version.outputs.version != ''
+        run: .\.venv\Scripts\python.exe .github/scripts/release_publish.py verify-assets
+
+      # PR 上也要把安装包校验一遍：没有 tag，verify-assets 会拒绝运行，所以走 dry-run
+      # （只读工作区版本号 + 产物，不碰 GitHub、不打标签）。
+      - name: 预览核对安装包及更新文件（PR 演练）
+        if: steps.version.outputs.version == ''
         run: .\.venv\Scripts\python.exe .github/scripts/release_publish.py verify-assets
 
       - name: 实际安装并检查应用
