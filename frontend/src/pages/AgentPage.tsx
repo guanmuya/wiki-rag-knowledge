@@ -268,6 +268,7 @@ export default function AgentPage() {
             placeholder="例如 C:\\Users\\me\\projects\\demo"
           />
         </Field>
+        <div className="tiny muted">Agent 能读写这个目录；建议指到单独的项目文件夹，不要用仓库根目录。</div>
       </Modal>
 
       <ConfirmDialog

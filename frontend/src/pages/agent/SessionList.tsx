@@ -104,9 +104,7 @@ export function SessionList({
         <button type="button" className="btn btn-ghost btn-sm full" onClick={onOpenPlugins}>
           <IconPlug size={14} /> 核心与插件
         </button>
-        <div className="tiny muted agent-foot-hint">
-          CLI 核心以本机命令运行，仅在管理员账号下可用。
-        </div>
+
       </div>
     </aside>
   )
