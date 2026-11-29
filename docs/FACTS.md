@@ -254,7 +254,8 @@ python -c "import re,pathlib;print(len(set(re.findall(r'\bWRK_[A-Z0-9_]+\b', pat
    不写数字、不写「大概六百多项」这类近似值；README 顶部只放 CI 状态徽标。
 2. **CI 是权威运行**：`.github/workflows/ci.yml` 在每次 push 到 `master` / PR 上，用
    `backend/requirements-dev.txt` + `backend/constraints.txt` 装出与本地一致的环境
-   （Python 3.13），运行 `python -m pytest backend/tests -q`，并把完整 stdout 存为名为
+   （Python 3.13），运行 `python -m pytest backend/tests -q -n auto --dist loadfile`
+   （按文件分给多个进程并行跑，见 `.github/workflows/ci.yml` 该步骤注释；计数与串行一致），并把完整 stdout 存为名为
    `pytest-baseline` 的 workflow artifact（保留 30 天）。
 3. **更新基线**：从**最近一次 CI 通过的后端测试步骤**的 artifact 取数，覆盖
    `docs/evidence/pytest-baseline.txt`，并同步 §2.1 的「CI 实测」与 §2.2 的转录。

@@ -102,7 +102,7 @@ cd frontend && pnpm install --frozen-lockfile && cd ..
 > **依赖分组与锁文件**
 > - `backend/requirements.txt`：13 个运行时依赖，全部 `==` 精确锁定（本文件即运行时锁）。
 > - `backend/constraints.txt`：传递依赖的精确版本；任何 `pip install` 都要带 `-c backend/constraints.txt`。
-> - `backend/requirements-dev.txt`：运行时 + `pytest`（本地开发与 CI 用这一份）。
+> - `backend/requirements-dev.txt`：运行时 + `pytest` + `pytest-xdist`（本地开发与 CI 用这一份）。
 > - `backend/requirements-build.txt`：运行时 + 固定版本的 PyInstaller（仅打 exe 时用，由 `frontend/scripts/build-backend.mjs` 自动安装）。
 > - `frontend/pnpm-lock.yaml`：前端锁文件，配合 `--frozen-lockfile` 使用。
 >
@@ -384,6 +384,9 @@ Wiki-Rag-Knowledge/
 # 全量后端测试（自带临时数据目录，不污染 data/）
 python -m pytest backend/tests -q
 
+# 想快一点：按文件分给多个进程并行跑（CI 用这一条；计数应与上面一致）
+python -m pytest backend/tests -q -n auto --dist loadfile
+
 # 只跑某个主题
 python -m pytest backend/tests/test_wiki_scale.py -q
 ```
@@ -392,7 +395,7 @@ python -m pytest backend/tests/test_wiki_scale.py -q
 > 同一份锁文件（`.github/workflows/ci.yml`）。
 > **测试基线（计数、环境、1 项 skip 的来源、一次真实运行输出）全仓只记在
 > [docs/FACTS.md](docs/FACTS.md) §2**，原始 stdout 在 `docs/evidence/pytest-baseline.txt`；
-> 本页不复述数字。CI 每次 push / PR 自动运行同一条命令，并把完整输出存为
+> 本页不复述数字。CI 每次 push / PR 自动运行同样的全量测试（带 `-n auto --dist loadfile`），并把完整输出存为
 > `pytest-baseline` workflow artifact，更新口径见 [docs/FACTS.md](docs/FACTS.md) §2.4。
 
 测试覆盖：入库流水线、表格分块、检索质量、权限、拒答判定、成本口径、模型协议、首次引导、失败语义、老库补列、Wiki 规模、**写锁韧性（`test_lock_resilience.py` / `test_responsive_during_embed.py`）**、**进程守护（`test_procguard.py`）**、**中断恢复与重试语义（`test_resume_and_locks.py` / `test_retry_semantics.py`）**、**Agent 插件与核心切换（`test_agent_plugins.py` / `test_agent_runtime.py`）**。表格测试需要 `demo_data/fixtures/` 的样本，缺失时会 `pytest.skip` 并提示先跑 `python scripts/make_fixtures.py`；当前实跑里唯一的 1 项 skip 来自 `backend/tests/test_tables.py` 的 `pytest.importorskip("reportlab", ...)`（可选依赖未安装，用于生成 PDF 表格夹具），不是漏测。

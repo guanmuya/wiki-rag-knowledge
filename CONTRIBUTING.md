@@ -30,7 +30,7 @@ pnpm install --frozen-lockfile
 与 `.github/workflows/ci.yml` **完全一致**，任意一项失败即不允许合并：
 
 ```powershell
-# ① 后端全量测试
+# ① 后端全量测试（CI 带 -n auto --dist loadfile 并行跑，计数一致；本地串行即可）
 python -m pytest backend/tests -q
 
 # ② 前后端契约一致性

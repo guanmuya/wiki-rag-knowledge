@@ -56,10 +56,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements-dev.txt -c backend/constraints.txt
 
+      # 784 条用例串行要 5 分多钟，占整轮 CI 的七成。按文件分给多个进程并行跑
+      # （--dist loadfile：同一文件的用例在同一进程，会话级夹具与分文件计时不受影响；
+      # 减到 1～2 个进程时行为等同串行）。通过/跳过的条数应与串行一致。
       - name: 检查 1/5｜全量后端测试
         shell: pwsh
         run: |
-          python -m pytest backend/tests -q | Tee-Object -FilePath pytest-output.txt
+          python -m pytest backend/tests -q -n auto --dist loadfile | Tee-Object -FilePath pytest-output.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 保存测试基线原始输出

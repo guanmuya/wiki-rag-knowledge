@@ -5,3 +5,6 @@
 -r requirements.txt
 
 pytest==9.2.0
+# 并行跑后端测试（.github/workflows/ci.yml 用 -n auto --dist loadfile）；
+# execnet 是它的传递依赖，版本钉在 constraints.txt。
+pytest-xdist==3.8.0
