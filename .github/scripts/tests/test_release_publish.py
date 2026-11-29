@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -44,9 +45,17 @@ class FakeGitHub:
         self.corrupt_download = False
         self.before_publish_check = None
         self.deleted_assets = []
+        self.hidden_tags = {}
+        self.list_calls = 0
 
     def list_releases(self):
-        return copy.deepcopy(self.releases)
+        self.list_calls += 1
+        hidden = set()
+        for tag, remaining in self.hidden_tags.items():
+            if remaining > 0:
+                hidden.add(tag)
+                self.hidden_tags[tag] = remaining - 1
+        return [copy.deepcopy(r) for r in self.releases if r["tag_name"] not in hidden]
 
     def create_draft(self, tag, body):
         self.releases.append({"tag_name": tag, "draft": True, "prerelease": False, "body": body, "assets": []})
@@ -226,6 +235,29 @@ class PublishTests(unittest.TestCase):
                 with self.assertRaises(ReleaseError):
                     publish.publish(context, self.assets, self.git, github)
                 self.assertEqual(github.deleted_assets, [])
+
+    def test_waits_for_eventually_visible_draft_without_duplicating(self):
+        context = self.context()
+        # The draft is created but stays invisible for 7 list calls (>15s at the
+        # old 1+2+3+4+5 backoff), then appears: publishing must recover.
+        self.github.hidden_tags[TAG] = 7
+        with unittest.mock.patch("release_publish.time.sleep") as sleep:
+            publish.publish(context, self.assets, self.git, self.github)
+            sleep.assert_called()
+        self.assertFalse(self.release()["draft"])
+        self.assertEqual(sum(1 for r in self.github.releases if r["tag_name"] == TAG), 1)
+        self.assertEqual(len(self.release()["assets"]), 3)
+
+    def test_draft_lookup_backoff_is_bounded(self):
+        context = self.context()
+        self.github.hidden_tags[TAG] = 10 ** 6
+        with unittest.mock.patch("release_publish.time.sleep") as sleep:
+            with self.assertRaises(ReleaseError):
+                publish.publish(context, self.assets, self.git, self.github)
+        delays = [call.args[0] for call in sleep.call_args_list]
+        self.assertEqual(len(delays), publish.DRAFT_LOOKUP_ATTEMPTS)
+        self.assertLessEqual(max(delays), publish.DRAFT_LOOKUP_MAX_SLEEP)
+        self.assertEqual(sum(1 for r in self.github.releases if r["tag_name"] == TAG), 1)
 
     def test_newer_release_before_publication_stops_old_version(self):
         context = self.context()

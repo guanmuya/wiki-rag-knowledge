@@ -16,6 +16,10 @@ from release_checks import ReleaseError, check_release_version, extract_notes, p
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 _REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+# Bounded wait for a just-created draft to appear in the releases list:
+# up to 10 lookups with 1+2+3+4+5*6 = 40 seconds of backoff.
+DRAFT_LOOKUP_ATTEMPTS = 10
+DRAFT_LOOKUP_MAX_SLEEP = 5
 
 
 @dataclass(frozen=True)
@@ -183,11 +187,11 @@ def publish(context, assets, git, github):
         github.create_draft(context.tag, _draft_body(context))
         # GitHub can take a moment to expose a just-created draft through the
         # releases list. Retry briefly instead of failing a whole release.
-        for attempt in range(5):
+        for attempt in range(DRAFT_LOOKUP_ATTEMPTS):
             draft = _find_owned_draft(context, github.list_releases())
             if draft is not None:
                 break
-            time.sleep(1 + attempt)
+            time.sleep(min(1 + attempt, DRAFT_LOOKUP_MAX_SLEEP))
         if draft is None:
             raise ReleaseError("New release draft was not found")
     _, interrupted = _classify_draft_assets(context, draft, asset_dir)
