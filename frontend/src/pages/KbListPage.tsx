@@ -382,25 +382,20 @@ export default function KbListPage() {
             autoFocus
           />
         </Field>
-        <Field label="描述" hint="一句话说明这个知识库收录什么内容">
+        {/* 说明文字口径见 Issue #85：字段下方不留复述 label 的小字，
+            格式示例挪进 placeholder；模式说明挪到选项里（跟着选择走，不占表单区）。 */}
+        <Field label="描述">
           <TextArea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            placeholder="例如：公司制度、考勤与假期规定"
+            placeholder="收录内容，例如：公司制度、考勤与假期规定"
           />
         </Field>
-        <Field
-          label="模式"
-          hint={
-            mode === 'wiki'
-              ? 'Wiki 增强：文档入库后自动生成结构化页面。'
-              : '基础分块：只做解析与分块索引，问答按片段检索。'
-          }
-        >
+        <Field label="模式">
           <Select value={mode} onChange={(e) => setMode(e.target.value as KbMode)}>
-            <option value="basic">基础分块</option>
-            <option value="wiki">Wiki 增强</option>
+            <option value="basic">基础分块 · 按片段检索，即时可用</option>
+            <option value="wiki">Wiki 增强 · 入库后生成结构化页面</option>
           </Select>
         </Field>
       </Modal>
