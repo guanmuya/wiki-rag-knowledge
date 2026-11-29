@@ -111,8 +111,6 @@ export function StreamingBubble({ stream }: { stream: ThinkingStream }) {
           <div className="msg-bubble" style={{ marginTop: 10 }}>
             <Markdown content={stream.answer} />
           </div>
-        ) : !done ? (
-          <div className="tiny muted" style={{ marginTop: 8 }}>正在检索知识库并组织答案…</div>
         ) : null}
       </div>
     </div>
