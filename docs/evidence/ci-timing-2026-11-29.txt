@@ -1,0 +1,52 @@
+# CI 耗时拆解与「发版链路独立成支」的实测依据（2026-11-29）
+
+## 1. 一组对照：后端测试串行 vs 按文件并行
+
+| 运行 | 触发 | 后端测试步骤 | 整轮 | 计数 |
+| --- | --- | --- | --- | --- |
+| run `46255838528`（master，`3695488`） | push | **5m22s**（pytest 自报 319.64s） | 7m44s | 784 passed, 1 skipped |
+| run `46258844975`（PR #99，`0d2ed4c`） | pull_request | **7m36s**（pytest 自报 456.44s，`-n auto --dist loadfile`） | 9m26s | 784 passed, 1 skipped |
+
+- 并行没有变快，反而慢了 2 分多，计数不变。同一 runner 型号（`windows-latest`）上两次对照，
+  「并行拆时间」这条路在本仓库不成立，PR #99 未合并。
+- 串行那一次各步骤耗时（`gh api .../jobs -q '.jobs[0].steps[]'`）：
+
+| 步骤 | 耗时 |
+| --- | --- |
+| 检出 + 装 Python + 装后端依赖 | 约 44s |
+| 后端 pytest | **5m22s** |
+| 装 pnpm / Node / 前端依赖 | 约 25s |
+| 契约 + typecheck + build:web | 约 21s |
+| 装 Playwright Chromium | 约 17s |
+| 前端 E2E（`pnpm test`） | 约 18s |
+| 发布校验逻辑测试 + 安装包冒烟脚本测试 | 约 5s |
+
+后端 pytest 占整轮七成。用例里**显式的 `sleep` 加起来只有约 9 秒**
+（`test_freeze_during_task.py` 3.0s、`test_agent_runtime.py` 2.0s、`test_lock_resilience.py` 1.6s、
+`test_resume_and_locks.py` 1.5s、`test_procguard.py` 1.0s），其余是真实业务路径的 CPU 时间
+（入库分块、SQLite、FastAPI 请求往返、CLI 假进程起停），没有可随手删掉的等待。
+
+## 2. 为什么「1 分钟发版」不能靠加速 CI 检查
+
+PR / master 上的五项检查是合并前的门禁，任何一项删掉都等于降低质量门；
+后端全量测试本身在 Windows runner 上就要 5 分多钟。所以「切发版分支 → 装机 → 1 分钟出 tag」
+只能靠**让发版分支不再重复跑已经通过的门禁**，见第 3 节。
+
+## 3. 发版链路独立成支（本仓库已改）
+
+现有链路：改版本号 + 发布说明 → 推 `release/vX.Y.Z` → `release-check`（核版本）→
+`package`（构建安装包 + 真装一遍冒烟）→ 打 tag → `publish`（上传、复核、公开 Release）。
+
+本次改法（`.github/workflows/ci.yml`）：
+
+- 只对 `refs/heads/release/*` 生效：`ci`（五项检查）跳过，`release-check` → `package` → 打 tag → `publish` 照跑。
+- `release-check` 在所有情况下都不跳过，只多一条 release 分支的触发条件；`package` 用 `always()`
+  放行，要求 `release-check` 与 `ci` 都不是失败/取消（`success` 或 `skipped` 都算过）。
+- PR、master push、tag push、`workflow_dispatch` 上的行为不变：五项检查照跑，`package` 仍需 `ci` 通过。
+
+发版分支上剩下的时间基本就是 `package` 作业：装 Python / Node / 前端依赖、venv 装打包依赖、
+构建前端、PyInstaller、electron-builder、安装包校验、真机安装冒烟。这一段必须在 Windows 上实跑，
+没法绕过（绕过就等于发布一个没装过的包）。安装包构建的历史耗时见
+`docs/evidence/release-v1.0.2x-build.txt`（v1.0.24 的 tag 运行 `46254241851` 整轮 11m02s）。
+
+**发版分支的耗时只能在下一次真实发版时实测**；在此之前本文件不带结论。
