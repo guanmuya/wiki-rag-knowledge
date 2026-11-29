@@ -7,7 +7,7 @@
  * 因为 `node --test` 会并行跑多个测试文件。
  *
  * 覆盖的是这次重做的四件事：
- *  1. 六张指标卡与页脚口径（金额是「估算」、未收录的维度逐项点名）；
+ *  1. 六张指标卡与口径说明（金额是「估算」、未收录的维度逐项点名）；
  *  2. 趋势图切指标、切柱/折线（柱 → 折线要真的换图，不只是换标题）；
  *  3. 未计价 / 没有 Token 记录的提示不会被 0 掩盖；
  *  4. 单价弹窗保存覆盖价真的发出 PUT，且保存后重新拉用量。
@@ -370,7 +370,7 @@ describe('管理员用量页（离线、可重复）', () => {
     await viteServer?.close()
   })
 
-  test('六张指标卡按接口数据渲染，金额标明是估算，页脚点名未收录的维度', { timeout: 60000 }, async () => {
+  test('六张指标卡按接口数据渲染，金额标明是估算，未收录的维度逐项点名', { timeout: 60000 }, async () => {
     const { context, page, mock, pageErrors } = await openWithMock()
     try {
       await openUsagePage(page)
@@ -408,9 +408,11 @@ describe('管理员用量页（离线、可重复）', () => {
       assert.ok(badges.includes('估算'), `费用卡要有「估算」徽标，实际是：${badges.join(' / ')}`)
       assert.ok(badges.includes('含未计价'), `有未计价记录时要有「含未计价」徽标，实际是：${badges.join(' / ')}`)
 
-      const footer = await page.locator('.usage-footer').innerText()
+      // 未收录维度收在默认折叠的详情里，innerText 读不到，先展开。
+      await page.locator('.usage-notes details summary').click()
+      const notes = await page.locator('.usage-notes').innerText()
       for (const word of ['缓存', '首字', '速度', '失败', '供应商', '明细']) {
-        assert.ok(footer.includes(word), `页脚应逐项点名未收录的维度：缺少「${word}」`)
+        assert.ok(notes.includes(word), `口径说明应逐项点名未收录的维度：缺少「${word}」`)
       }
 
       const breakdown = await page.locator('.usage-breakdown').innerText()
