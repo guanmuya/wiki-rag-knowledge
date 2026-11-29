@@ -161,7 +161,7 @@ export default function SearchPage() {
                   <TextInput
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="例如：试用期多久？转正流程是什么？"
+                    placeholder="输入问题，回车检索，例如：试用期多久？"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !busy) void run()
                     }}
@@ -288,8 +288,8 @@ export default function SearchPage() {
             <div className="card-body card-body-flush">
               {evidence.length === 0 ? (
                 <EmptyState
-                  title="没有命中任何证据"
-                  hint="换一个查询词，或确认所选知识库已完成索引（文档状态为「可用」）。"
+                  title="没有命中"
+                  hint="换个说法，或确认所选知识库的文档已经索引完成。"
                 />
               ) : (
                 <div className="table-wrap">
