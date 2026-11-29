@@ -182,11 +182,7 @@ export default function KbDetailPage() {
         )}
       </div>
 
-      {!manage ? (
-        <div className="tiny muted" style={{ marginTop: 10 }}>
-          当前账号对该库只有只读权限，可查看文档、Wiki 与证据来源，上传与重建需「可管理」等级。
-        </div>
-      ) : null}
+      {/* 只读权限说明见 Issue #85：页头已标「可读」，页脚不再重复一遍。 */}
 
       <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
         <Button size="sm" variant="ghost" onClick={() => navigate('/chat')}>

@@ -413,7 +413,8 @@ export default function DocumentsTab({
         </div>
       ) : (
         <div className="state-block inline" style={{ justifyContent: 'flex-start', padding: '0 0 14px' }}>
-          <span className="muted">你对该知识库只有只读权限，上传与删除操作需要「可管理」等级。</span>
+          {/* 只读：按钮本就不出现，不再额外解释一遍权限（Issue #85）。 */}
+          <span className="muted">只读：无上传与删除权限</span>
         </div>
       )}
 
