@@ -740,8 +740,9 @@ export default function WikiTab({
                       disabled={saving}
                     />
                   </div>
+                  {/* 这一条讲覆盖与重建的后果（Issue #85 必须保留），只去术语、压一行。 */}
                   <div className="tiny muted">
-                    保存后会生成人工版本并标记 human_locked，同时重建该页索引。
+                    保存会覆盖当前版本、锁定该页并重建索引。
                   </div>
                 </div>
               ) : (
@@ -790,7 +791,7 @@ export default function WikiTab({
                     ))}
                   </div>
                 ) : (
-                  <div className="muted small">暂无关联页面。</div>
+                  <div className="muted small">暂无</div>
                 )}
               </div>
             </div>

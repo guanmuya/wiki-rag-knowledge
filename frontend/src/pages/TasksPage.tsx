@@ -172,10 +172,8 @@ export default function TasksPage() {
             error ? (
               <ErrorState error={error} onRetry={() => void load()} />
             ) : (
-              <EmptyState
-                title="没有符合条件的任务"
-                hint="上传文档、重建索引或在模型设置中切换 Embedding 后，任务会出现在这里。"
-              />
+              // 说明文字口径见 Issue #85：空状态只说该怎么办，不复述任务从哪来。
+              <EmptyState title="没有符合条件的任务" hint="上传文档或重建索引后，任务会出现在这里。" />
             )
           ) : (
             <TaskList
