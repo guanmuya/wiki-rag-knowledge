@@ -157,6 +157,9 @@ svg polyline.usage-chart-calls { fill: none; stroke: var(--usage-series-calls); 
 
 /* ---------------------------------------------------------------- 口径说明 */
 .usage-notes { margin: 0; padding: 2px 2px 4px; color: var(--c-text-muted); font-size: 11.5px; line-height: 1.7; }
+.usage-notes p { margin: 0; }
+.usage-notes details { margin-top: 4px; }
+.usage-notes summary { cursor: pointer; color: var(--c-text-secondary); }
 
 /* ---------------------------------------------------------------- 模型单价面板 */
 .pricing-note {

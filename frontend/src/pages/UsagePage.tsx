@@ -120,10 +120,19 @@ export default function UsagePage() {
           <UsageTrend data={data} />
           <UsageBreakdown data={data} />
 
-          {/* 说明文字口径见 Issue #85：统计与费用口径只说一次，不再分栏重复。 */}
-          <p className="usage-notes">
-            只汇总本应用保留的知识库处理流水、成功保存的问答和成功的个人 Agent 执行，检索调试、连接测试与失败调用不算；金额 = 输入 Token × 输入单价 + 输出 Token × 输出单价，按每百万 Token 的美元参考价估算，向量 Token 不参与，不是账单或实际支出。
-          </p>
+          {/* 说明文字口径见 Issue #85：统计与费用口径各一句，不再分三栏重复；
+              未收录的维度收进「未收录」详情，默认不展开。 */}
+          <div className="usage-notes">
+            <p>
+              只汇总本应用保留的知识库处理流水、成功保存的问答和成功的个人 Agent 执行，检索调试、连接测试与失败调用不算；金额 = 输入 Token × 输入单价 + 输出 Token × 输出单价，按每百万 Token 的美元参考价估算，向量 Token 不参与，不是账单或实际支出。
+            </p>
+            <details>
+              <summary>未收录的维度</summary>
+              <p>
+                接口没有返回、这里也不推算：缓存命中、首字延迟与总耗时、生成速度、失败与重试次数、供应商与账号拆分、逐条调用明细、人民币换算。供应商可能不返回 Token 数，失败或中断的调用也可能消耗用量，所以这些数字不能当作完整用量。
+              </p>
+            </details>
+          </div>
         </>
       ) : null}
 
