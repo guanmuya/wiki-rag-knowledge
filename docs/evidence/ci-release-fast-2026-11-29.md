@@ -34,5 +34,12 @@ owner 在飞书里定了：**去掉合并之后的重跑，发版只打包发布
 
 ## 待验收
 
-release 分支上的耗时、以及 `ci` 被跳过时 `release-check` / `package` 是否照常执行，只能由一次真实
-release 分支推送判定；在那之前本文件只写「怎么改的」，不写「已经快了」。
+PR 上的运行（补上版本号与演练分支之后）已经全绿：五项检查通过；`package` 在本 PR 上真实构建、
+走演练分支核对产物、真装一遍并做健康检查通过，日志「本次版本号：1.0.24」「Dry-run release assets
+validated for 1.0.24」「Installed application and backend health check passed」。
+
+release 分支上 `ci` 被跳过时 `release-check` / `package` 是否照跑、并且实际省了多少时间，只能由一次
+真实 release 分支推送判定；在那之前本文件只写「怎么改的」，不写「已经快了」。
+
+注意：PR 上 `package` 仍然排在五项检查之后（`needs: [release-check, ci]`，GitHub 对 PR 事件不跳过
+`ci`），所以 PR 整轮仍是约 10 分钟——省的是**发版那一次**，不是 PR 那一次。
