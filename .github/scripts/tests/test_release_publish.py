@@ -149,6 +149,37 @@ class PublishTests(unittest.TestCase):
         self.assertNotEqual(attempt.returncode, 0)
         self.assertIn("tag push", attempt.stderr)
 
+    def test_tag_cli_requires_same_commit_ci_at_preflight_and_before_publish(self):
+        env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": TAG,
+               "GITHUB_SHA": SHA, "GITHUB_REPOSITORY": REPO, "GITHUB_RUN_ID": RUN_ID,
+               "GITHUB_OUTPUT": str(self.root / "output"), "RELEASE_VERSION": "1.0.23"}
+        with unittest.mock.patch.dict(os.environ, env, clear=True), \
+                unittest.mock.patch.object(publish.Path, "cwd", return_value=self.root), \
+                unittest.mock.patch.object(publish, "GitOperations", return_value=self.git), \
+                unittest.mock.patch.object(publish, "GitHubCLI", return_value=self.github), \
+                unittest.mock.patch("builtins.print"), \
+                unittest.mock.patch.object(publish, "require_master_ci", return_value=42) as gate:
+            for action in ("preflight", "publish"):
+                with self.subTest(action=action), unittest.mock.patch.object(sys, "argv", [
+                    "release_publish.py", action, "--assets-dir", str(self.assets),
+                ]):
+                    gate.reset_mock()
+                    gate.side_effect = ReleaseError("No CI for this commit")
+                    with self.assertRaisesRegex(ReleaseError, "No CI for this commit"):
+                        publish.main()
+                    gate.assert_called_once_with(REPO, SHA)
+                    self.assertIsNone(self.release())
+                    self.assertFalse((self.root / "output").exists())
+            gate.side_effect = None
+            for action in ("preflight", "verify-assets", "publish"):
+                with unittest.mock.patch.object(sys, "argv", [
+                    "release_publish.py", action, "--assets-dir", str(self.assets),
+                ]):
+                    publish.main()
+            self.assertEqual((self.root / "output").read_text(encoding="utf-8"), "version=1.0.23\n")
+            self.assertFalse(self.release()["draft"])
+            self.assertEqual(self.github.files[TAG], {asset.name: asset.read_bytes() for asset in self.assets.iterdir()})
+
     def test_publishes_only_verified_assets_with_public_notes(self):
         publish.publish(self.context(), self.assets, self.git, self.github)
         release = self.release()
