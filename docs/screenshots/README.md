@@ -51,6 +51,8 @@ $env:UI_PASS='<管理员口令>'; $env:UI_THEME='dark'; node ../scripts/dev-only
 同一台机器、同一份演示数据拍的 15 张改前图在 `current/before-v1.0.24/`，与 `current/` 同名同编号。
 改前用的是改动前的代码快照（`335af00` 之前的 `frontend/src`），两边登录的是同一个开发实例。
 本地拍的浏览器用本机 Google Chrome（无头），Playwright 自带的 Chromium 没能下载下来。
+2026-11-30 补拍了第 16 对：首次初始化页（v1.0.23 → v1.0.24），两版均用空数据目录启动，未提交表单。
+参见 [#85 逐页对照](issue-85/README.md)。
 
 ## 2. 图目录（正文引用用这些路径）
 
@@ -71,6 +73,7 @@ $env:UI_PASS='<管理员口令>'; $env:UI_THEME='dark'; node ../scripts/dev-only
 | `current/13-usage.png` | 用量概览：调用次数与成本归因 | 成本核算章节 |
 | `current/14-about.png` | 关于页：版本、后端诊断、更新卡片 | 交付与运维章节 |
 | `current/15-agent.png` | 个人 Agent：核心与插件、运行环境探测 | 个人 Agent 章节 |
+| `current/16-setup.png` | 首次初始化：创建第一个管理员账号 | 设计说明「首次使用」 |
 
 深色版（`theme/`，与上面同名编号是同一屏的深色样子），仓库里只留这 6 张：
 
@@ -96,6 +99,6 @@ $env:UI_PASS='<管理员口令>'; $env:UI_THEME='dark'; node ../scripts/dev-only
 
 ## 4. 体量与维护
 
-- 当前 `current/` 15 张 PNG 约 3.8 MB，改前对比 `current/before-v1.0.24/` 另 15 张约 1.9 MB（都是 1440×900）；`theme/` 另有 6 张，约 390 KB
+- 当前 `current/` 和改前对比 `current/before-v1.0.24/` 各 16 张 PNG（1440×900）；`theme/` 另有 6 张，约 390 KB
 - 换版后**重拍覆盖**同名文件即可，不要靠追加新文件堆积历史；旧图要留就进 `docs/archive/screenshots/history/`
 - 截图前先确认页面上没有真实密钥、真实姓名、私有文档内容；演示数据用 `seed_demo.py` 生成的最安全
