@@ -164,6 +164,9 @@ jobs:
   package:
     name: 构建并验证 Windows 安装包
     needs: release-check
+    # On tag pushes ci is intentionally skipped. Use an explicit status function
+    # so the default success() does not propagate that skip past preflight.
+    if: ${{ !cancelled() && needs.release-check.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -257,7 +260,9 @@ jobs:
   publish:
     name: 自动发布正式版本
     needs: package
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -290,3 +295,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python .github/scripts/release_publish.py publish --assets-dir release-assets
+
+  verify-release:
+    name: 确认正式发布已执行
+    needs: publish
+    # Fail the tag run if any upstream gate prevented the actual publication.
+    if: >-
+      !cancelled() &&
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PUBLISH_RESULT: ${{ needs.publish.result }}
+    steps:
+      - name: 检查发布任务结果
+        run: |
+          if [ "$PUBLISH_RESULT" != 'success' ]; then
+            printf '::error::Release publish job did not succeed (%s).\n' "$PUBLISH_RESULT"
+            exit 1
+          fi
