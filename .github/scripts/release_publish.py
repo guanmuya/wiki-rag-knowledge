@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from release_checks import ReleaseError, check_release_version, extract_notes, parse_tag, verify_assets
+from release_ci import require_master_ci
 
 
 _SHA = re.compile(r"[0-9a-f]{40}")
@@ -347,6 +348,8 @@ def main():
     git = GitOperations(root)
     github = GitHubCLI(repo)
     context = preflight(tag, os.environ.get("GITHUB_SHA", ""), repo, os.environ.get("GITHUB_RUN_ID", ""), root, git, github)
+    ci_run = require_master_ci(context.repo, context.sha)
+    print(f"Master CI passed for release commit {context.sha} (run {ci_run})")
     if args.action == "publish":
         publish(context, args.assets_dir, git, github)
         print(f"Published {tag}")
