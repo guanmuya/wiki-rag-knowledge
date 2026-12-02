@@ -67,8 +67,11 @@ fix(wiki): hide pages when recorded sources are deleted
 
 ## 4. 分支与合并
 
+外部贡献先开 Issue，说明问题或建议，等维护者在 Issue 里确认改动范围。
+确认后从自己的 fork 向 `master` 提 PR，在正文关联 Issue，并说明改动和验证结果。
+
 - 主分支 `master`；功能/修复都从 `master` 切分支，**通过 PR 合回**
-- PR 必须等 CI 五项全绿再合并；合并用普通 merge，不要 force push 到 `master`
+- PR 必须等 CI 五项全绿，由仓库所有者用普通 merge 合并
 - 一个 PR 只做一件事：跨后端的改动尽量拆分，方便回滚
 - 版本号在 `frontend/package.json` 与 `backend/app/main.py` 的 `VERSION` 两处联动，
   发版流程见 [`docs/UPDATE.md`](docs/UPDATE.md)
