@@ -13,7 +13,7 @@
   /* 深色文档底色（与 12-theme.css 的深色 --c-bg 一致）与窗口/地址栏底色。
      浅色不设内联底色：html 保持透明，由 body 的画布绘制，与改动前完全一致。 */
   var DARK_DOC_BACKGROUND = '#0f1116'
-  var CHROME_BACKGROUND = { light: '#f5f7fa', dark: '#0f1116' }
+  var CHROME_BACKGROUND = { light: '#f3f4f6', dark: '#0f1116' }
 
   var mode = 'system'
   try {

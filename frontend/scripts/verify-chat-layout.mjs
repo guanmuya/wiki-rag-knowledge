@@ -99,7 +99,9 @@ try {
 
   const m = await page.evaluate(() => {
     const scroll = document.querySelector('.chat-scroll')
-    const main = document.querySelector('.chat-main')
+    // 2026-12 界面重做后，对话区铺满内嵌内容面板：圆角与描边画在面板（.main）上，
+    // .chat-main 自己不再单独套一张卡片（见 docs/UI_REDESIGN.md）。
+    const main = document.querySelector('.chat-main')?.closest('.main') ?? null
     const conv = document.querySelector('.chat-conv-item')
     const style = main ? getComputedStyle(main) : null
     return {
@@ -124,7 +126,7 @@ try {
   check('消息区内部滚动', m.chatScrollHeight > m.chatClientHeight + 100 && m.chatScrollTop > 0,
     `client=${m.chatClientHeight}, scroll=${m.chatScrollHeight}, top=${m.chatScrollTop}`)
   check('左侧会话列表留在视口内', m.firstConvTop >= 0 && m.firstConvTop < m.innerHeight, `convTop=${m.firstConvTop}`)
-  check('右侧会话区有圆角描边', m.radius >= 8 && m.borderWidth >= 1, `radius=${m.radius}, border=${m.borderWidth}`)
+  check('会话区所在的内容面板有圆角描边', m.radius >= 8 && m.borderWidth >= 1, `radius=${m.radius}, border=${m.borderWidth}`)
   check('无浏览器运行时错误', pageErrors.length === 0, pageErrors.join('; '))
   await context.close()
 } finally {

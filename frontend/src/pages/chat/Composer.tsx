@@ -154,14 +154,14 @@ export function ChatComposer({
   return (
     <div className="chat-composer">
       {askError || capacityBlocked ? (
-        <div style={{ maxWidth: 900, margin: '0 auto 8px', color: 'var(--c-danger)', fontSize: 12.5 }}>
+        <div className="composer-notice">
           {askError || '待处理提问过多，请先处理已有问题或等待其他提问完成。'}
         </div>
       ) : null}
       {errorJobs.length ? (
         <div aria-label="待处理的提问" style={{
-          maxWidth: 900, margin: '0 auto 8px', background: 'var(--c-surface-alt)',
-          border: '1px solid var(--c-border)', borderRadius: 8,
+          maxWidth: 780, margin: '0 auto 8px', background: 'var(--c-surface-alt)',
+          border: '1px solid var(--c-border)', borderRadius: 10,
         }}>
           <div style={{
             padding: '8px 12px', borderBottom: '1px solid var(--c-border)',
@@ -222,10 +222,10 @@ export function ChatComposer({
         />
         <Button
           variant="primary"
+          className="composer-send"
           loading={asking || Boolean(pendingMessage)}
           disabled={busy || !question.trim()}
           onClick={onSend}
-          style={{ height: 44, minWidth: 84 }}
         >
           发送
         </Button>

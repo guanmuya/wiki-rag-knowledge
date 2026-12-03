@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { IconClose } from '../../components/icons'
+import { IconClose, IconPlus } from '../../components/icons'
 import { SkeletonLines } from '../../components/ui'
 import type { Conversation } from '../../types'
 import { parseApiTime } from '../../utils'
@@ -91,10 +91,11 @@ export function ConversationList({
         <button
           type="button"
           ref={newConversationRef}
-          className="btn btn-primary btn-sm full"
+          className="btn full chat-new-btn"
           onClick={onNewConversation}
         >
-          + 新建会话
+          <IconPlus size={15} />
+          新建会话
         </button>
         <button
           type="button"

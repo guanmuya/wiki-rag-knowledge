@@ -12,10 +12,9 @@
    - `:root[data-theme='dark']` 只放令牌，和 01 的 :root 一一对应，顺序对齐便于对照；
    - 组件级覆盖一律写成 `[data-theme='dark'] .某个组件 { … }`，只处理三类东西：
      1. 令牌表达不了的地方（rgba 半透明白、滤镜方向、遮罩浓度）；
-     2. 深色下需要「反过来」的地方（分段控件选中块要比凹槽更亮，而不是更白）；
+     2. 深色下需要「反过来」的地方（选中块要比凹槽更亮，而不是更白）；
      3. 白字压在实色上、深色下必须改用更深的实色才够对比度（主按钮 / 危险按钮 / 品牌块）。
-   `frontend/src/styles/03-controls.css` 归并行的控件任务，本分片不改它。
-   下拉框箭头已经由那边的 `.select-wrap::after` 用 `--c-text-muted` 上色，深色下自动跟随，
+   下拉框箭头由 03-controls.css 的 `.select-wrap::after` 用 `--c-text-muted` 上色，深色下自动跟随，
    本分片**不许**再为 `.select` 补 `background-image`：那会叠出第二个箭头。
 
    谁来切 data-theme：
@@ -34,24 +33,22 @@
 :root[data-theme='dark'] { color-scheme: dark; }
 
 /* ---------------------------------------------------------------- 1 深色令牌 */
-/* 与 01-tokens-base.css 的 :root 逐项对应：画布 / 描边 / 文字 / 主色 / 状态色 /
-   语义补充层 / 提示条三件套 / 深色面 / 品牌页 / 阴影。
+/* 与 01-tokens-base.css 的 :root 逐项对应。
    取值原则：
-   - 层次靠「亮一点」表达：画布 #0f1116 < 卡片 #171a21 < 次级面 #1b202a < 凹槽 #1f242e，
-     与浅色下「白 < 淡蓝灰」的层次方向一致，只是明暗反过来；
-   - 正文 #e8edf6 对卡片底约 13:1，次要 #b6c0d2 约 8:1，弱化 #8b97ab 约 5:1，
-     三档在深色下都还分得清（浅色下三档分别是 13:1 / 8:1 / 5:1，同一套节奏）；
+   - 层次靠「亮一点」表达：外框 #0f1116 < 内容面板 / 卡片 #171a21 < 次级面 #1b202a < 凹槽 #1f242e，
+     与浅色下「灰外框 < 白面板」的层次方向一致，只是明暗反过来；
+   - 正文 #e8edf6 对卡片底约 14.9:1，次要 #b6c0d2 约 9.5:1，弱化 #8b97ab 约 5.9:1；
    - 主色与状态色充当文字时用亮档，充当实色底时另给 *-solid（见第 2 节末尾），
      否则「蓝底白字」会掉到 2.4:1 以下，按钮文案看起来发虚。 */
 :root[data-theme='dark'] {
-  /* 画布与表面 */
+  /* 外框与表面 */
   --c-bg: #0f1116;
   --c-bg-elevated: #1b202a;
   --c-surface: #171a21;
   --c-surface-alt: #1b202a;
   --c-surface-sunken: #1f242e;
-  --c-dot: #262c38;
-  /* 「抬起来一层」：深色下比凹槽更亮才像选中，见第 2 节的分段控件 */
+  --c-surface-dim: #13161c;
+  /* 「抬起来一层」：深色下比凹槽更亮才像选中 */
   --c-surface-raised: #2a313f;
 
   /* 描边 */
@@ -94,6 +91,10 @@
   --c-scroll-thumb-hover: #49546a;
   --c-on-accent: #ffffff;
 
+  /* 侧栏：悬停提亮一点，选中项与内容面板同色并带一圈细描边 */
+  --c-nav-hover: rgba(255, 255, 255, 0.05);
+  --c-nav-active: #1a1e26;
+
   /* 主色的浅描边与深墨 */
   --c-primary-line: #33507a;
   --c-primary-ink: #dbe7ff;
@@ -117,42 +118,49 @@
   --c-code-ink: #d7dbe8;
   --c-toast-bg: #262c3a;
   --c-toast-ink: #f3f4f8;
-  --c-code-inline-ink: #9fc0e4;
+  --c-code-inline-ink: #c9d3e3;
 
-  /* 登录页品牌左栏 */
-  --c-brand-bg: #131a26;
-  --c-brand-ink: #dbe7f6;
-  --c-brand-ink-deep: #f2f7ff;
-  --c-brand-ink-soft: #9db2c9;
+  /* 品牌块与登录页品牌左栏 */
+  --c-brand-mark: linear-gradient(150deg, #4f7fe0 0%, #3f6fd8 55%, #2f58b8 100%);
+  --c-brand-bg: #0b1324;
+  --c-brand-glow-a: rgba(80, 140, 255, 0.24);
+  --c-brand-glow-b: rgba(63, 111, 216, 0.32);
+  --c-brand-ink: #e6edfb;
+  --c-brand-ink-deep: #ffffff;
+  --c-brand-ink-soft: rgba(214, 225, 245, 0.68);
+  --c-brand-line: rgba(255, 255, 255, 0.08);
 
   /* 阴影：深色下靠更黑的扩散区分层次，浅色那套 rgba(16,24,40,…) 在这里几乎看不见 */
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.7), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-panel: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 8px rgba(0, 0, 0, 0.3);
   --ring: 0 0 0 3px rgba(110, 163, 255, 0.32);
 }
 
 /* ---------------------------------------------------------------- 2 深色下的定点覆盖 */
 /* 2.1 半透明白：浅色下是「在白底上再提亮一点」，深色下必须反过来用低透明白，
    否则那几个位置会白得刺眼。 */
-[data-theme='dark'] .topbar { background: rgba(15, 17, 22, 0.86); }
 [data-theme='dark'] .view-switch-item:not(.active):hover,
 [data-theme='dark'] .usage-segment button:not(.selected):hover { background: rgba(255, 255, 255, 0.08); }
-[data-theme='dark'] .evidence-quote { background: rgba(255, 255, 255, 0.05); }
-[data-theme='dark'] .kb-pick .lv { background: rgba(255, 255, 255, 0.08); }
-[data-theme='dark'] .conv-actions button:hover,
-[data-theme='dark'] .chat-conv-actions button:hover { background: rgba(110, 163, 255, 0.18); }
+[data-theme='dark'] .kb-pick.on .lv { background: rgba(255, 255, 255, 0.08); }
 [data-theme='dark'] ::selection { background: rgba(110, 163, 255, 0.28); }
+
+/* 侧栏选中项：浅色下靠白块 + 淡投影浮起，深色下投影看不见，改成一圈细亮边 */
+[data-theme='dark'] .nav-item.active,
+[data-theme='dark'] .nav-item.active:hover {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+/* 分段控件 / 会话选中块：同理补一圈细亮边 */
+[data-theme='dark'] .view-switch-item.active,
+[data-theme='dark'] .usage-segment button.selected {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
 
 /* 遮罩：浅色下压暗页面即可，深色下页面本来就暗，要压得更实才看得出「背后不可点」 */
 [data-theme='dark'] .modal-mask { background: rgba(3, 5, 9, 0.62); }
 [data-theme='dark'] .sidebar-backdrop { background: rgba(3, 5, 9, 0.55); }
-
-/* 2.2 分段控件：凹槽是 sunken、选中块在浅色下是「更白」。深色下更白会变成「更暗」，
-   看起来像没选中，所以选中块改用比凹槽更亮的 --c-surface-raised。 */
-[data-theme='dark'] .view-switch-item.active,
-[data-theme='dark'] .usage-segment button.selected { background: var(--c-surface-raised); }
 
 /* 2.3 输入框填充：浅色下输入框和卡片同色（都是白，靠描边区分），深色下同色会糊成一块，
    抬高半档让「这里可以输入」看得出来。
@@ -172,7 +180,9 @@
 /* 转圈：浅色是淡蓝描边，深色下换成更亮的同色 */
 [data-theme='dark'] .spinner { border-color: rgba(110, 163, 255, 0.22); }
 /* 品牌块的蓝色投影在深色底上是一团发光的糊影，换成普通投影 */
-[data-theme='dark'] .brand-mark { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
+[data-theme='dark'] .brand-mark,
+[data-theme='dark'] .chat-empty-icon,
+[data-theme='dark'] .agent-hero-icon { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.45); }
 /* Toast 在浅色下是「深底浅字」，深色下和画布差得不够，补一条描边 */
 [data-theme='dark'] .toast { border: 1px solid var(--c-border); }
 
@@ -184,14 +194,10 @@
   --c-danger-solid: #c33f3f;
   --c-danger-solid-hover: #d34c4c;
 }
-[data-theme='dark'] .brand-mark,
-[data-theme='dark'] .login-aside .brand-mark {
-  background: var(--c-primary-solid);
-}
 [data-theme='dark'] .btn-primary {
   background: var(--c-primary-solid);
   border-color: var(--c-primary-solid);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 [data-theme='dark'] .btn-primary:hover,
 [data-theme='dark'] .btn-primary:disabled:hover {
@@ -202,7 +208,7 @@
 [data-theme='dark'] .btn-danger {
   background: var(--c-danger-solid);
   border-color: var(--c-danger-solid);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 [data-theme='dark'] .btn-danger:hover,
 [data-theme='dark'] .btn-danger:disabled:hover {
@@ -210,62 +216,59 @@
   border-color: var(--c-danger-solid-hover);
   color: var(--c-on-accent);
 }
+[data-theme='dark'] .switch.on { background: var(--c-primary-solid); }
 
 /* ---------------------------------------------------------------- 3 外观三档开关（侧栏底部） */
 /* 外表沿用 .view-switch 的语言（凹槽 + 圆角小块 + 选中块浮起），但它是撑满侧栏宽度的一整条，
-   并且要带一个「外观」小标题——图标表达不了「跟随系统」这一档。 */
+   并且要带一个「外观」小标题——图标表达不了「跟随系统」这一档。
+   凹槽用「压暗一点」的半透明色：侧栏落在灰色外框上，用实色凹槽会和外框糊在一起。 */
 .theme-switch {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 2px 2px;
+  gap: 6px;
 }
 .theme-switch-label {
-  padding-left: 2px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  padding-left: 8px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--c-text-muted);
 }
 .theme-switch-track {
   display: flex;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  background: var(--c-surface-sunken);
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--c-nav-hover);
 }
 .theme-switch-item {
   flex: 1 1 0;
   min-width: 0;
-  height: 24px;
+  height: 26px;
   padding: 0 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--c-text-secondary);
+  color: var(--c-text-muted);
   font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 550;
+  font-size: 12.5px;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.theme-switch-item:hover { background: var(--c-hover); color: var(--c-text); }
+.theme-switch-item:hover { color: var(--c-text); }
 .theme-switch-item.active {
-  background: var(--c-surface);
-  color: var(--c-text);
-  font-weight: 650;
-  box-shadow: var(--shadow-xs);
-}
-/* 深色下选中块要比凹槽更亮，逻辑同第 2.2 节 */
-[data-theme='dark'] .theme-switch-item.active {
   background: var(--c-surface-raised);
-  color: var(--c-primary);
+  color: var(--c-text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08), 0 0 0 1px rgba(16, 24, 40, 0.04);
+}
+[data-theme='dark'] .theme-switch-item.active {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
 /* 窄屏（侧栏变抽屉）时开关同样撑满，不需要额外规则；这里只兜住触摸目标高度。 */
 @media (hover: none) {
-  .theme-switch-item { height: 28px; }
+  .theme-switch-item { height: 30px; }
 }

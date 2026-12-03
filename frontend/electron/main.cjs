@@ -566,7 +566,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 720,
     show: false,
-    // 深色档下是深底：热启动/重载时不会先闪一帧白。浅色仍是改动前的 #f5f7fa。
+    // 深色档下是深底：热启动/重载时不会先闪一帧白。浅色是窗口外框色 #f3f4f6。
     backgroundColor: theme.background,
     title: '企业知识库 · 文档整理与智能问答',
     webPreferences: {

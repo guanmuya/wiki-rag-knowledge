@@ -6,7 +6,7 @@
  * 真实 Chromium + 真实 Vite + 内存 mock 后端，只是换一个端口和缓存目录。
  *
  * 覆盖的是这次改动里最容易悄悄退化的四件事：
- *  1. **浅色不回退**：令牌取值逐项钉死（用户给的基准截图就是现状）；
+ *  1. **浅色不漂移**：令牌取值逐项钉死（2026-12 界面重做后的取值，见 docs/UI_REDESIGN.md）；
  *  2. **深色真的落地**：data-theme / color-scheme / 令牌 / 实色按钮 / 下拉箭头
  *     （箭头只由 `.select-wrap::after` 画一个，颜色取 `--c-text-muted`，深浅自动跟随）；
  *  3. **跟随系统是实时的**：系统改深浅后不刷新就重算；
@@ -161,8 +161,8 @@ describe('外观：主进程偏好与首屏脚本（纯 Node）', () => {
     assert.equal(prefs.resolveBackground('system', false), BACKGROUND.light)
     assert.equal(prefs.resolveBackground('dark', false), BACKGROUND.dark, '深色档不看系统设置')
     assert.equal(prefs.resolveBackground('light', true), BACKGROUND.light, '浅色档不看系统设置')
-    // 浅色档必须还是改动前的窗口底色：窗口第一帧与截图基准一致
-    assert.equal(BACKGROUND.light, '#f5f7fa')
+    // 浅色档的窗口底色就是 CSS 的窗口外框色（--c-bg）：第一帧与界面同色，不跳色
+    assert.equal(BACKGROUND.light, '#f3f4f6')
     // 深色档与 12-theme.css 的深色 --c-bg 同色，启动第一帧不跳色
     assert.equal(BACKGROUND.dark, '#0f1116')
   })
@@ -181,8 +181,13 @@ describe('外观：主进程偏好与首屏脚本（纯 Node）', () => {
 
     assert.ok(boot.includes("var DARK_DOC_BACKGROUND = '#0f1116'"), '首屏脚本的深色文档底色')
     assert.ok(theme.includes("THEME_DARK_DOC_BACKGROUND = '#0f1116'"), 'theme.tsx 的深色文档底色')
-    assert.ok(boot.includes("light: '#f5f7fa'") && theme.includes("light: '#f5f7fa'"))
-    assert.ok(main.includes("light: '#f5f7fa'"), '主进程窗口底色与 chrome 底色一致')
+    assert.ok(boot.includes("light: '#f3f4f6'") && theme.includes("light: '#f3f4f6'"))
+    assert.ok(main.includes("light: '#f3f4f6'"), '主进程窗口底色与 chrome 底色一致')
+    // 三处常量还必须等于样式表里浅色的窗口外框色，否则窗口第一帧和界面差一个色
+    const tokens = readFileSync(join(ROOT, 'src/styles/01-tokens-base.css'), 'utf8')
+    assert.match(tokens, /--c-bg:\s*#f3f4f6;/, '01-tokens-base.css 的浅色 --c-bg 与窗口底色一致')
+    const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+    assert.match(html, /<meta name="theme-color" content="#f3f4f6"/, 'index.html 的 theme-color 与窗口底色一致')
     for (const source of [boot, theme, main]) {
       assert.ok(source.includes('#0f1116'), '三处的深色底色必须相同')
     }
@@ -335,7 +340,7 @@ describe('外观：深色 / 浅色 / 跟随系统（真实浏览器）', () => {
     }
   })
 
-  test('切到浅色：令牌逐项回到改动前的取值', { timeout: 60000 }, async () => {
+  test('切到浅色：令牌逐项回到浅色基准取值', { timeout: 60000 }, async () => {
     const { context, page, errors } = await openApp({ colorScheme: 'dark', saved: 'dark' })
     try {
       await clickMode(page, '浅色')
@@ -348,17 +353,17 @@ describe('外观：深色 / 浅色 / 跟随系统（真实浏览器）', () => {
       )
       assert.equal(state.saved, 'light', '选择要落 localStorage')
       assert.equal(state.colorScheme, 'light')
-      // 浅色不写内联文档底色：html 与改动前一样是透明的，由 body 画布绘制
+      // 浅色不写内联文档底色：html 是透明的，由 body 的窗口外框色绘制
       assert.equal(state.htmlBackground, 'rgba(0, 0, 0, 0)')
-      assert.equal(state.meta, '#f5f7fa')
-      // 浅色基准：这几项就是用户截图里的现状，改动不得
+      assert.equal(state.meta, '#f3f4f6')
+      // 浅色基准：2026-12 界面重做后的令牌取值（docs/UI_REDESIGN.md），改令牌要同步这里
       assert.deepEqual(state.tokens, {
-        bg: '#ffffff',
+        bg: '#f3f4f6',
         surface: '#ffffff',
-        text: '#142338',
+        text: '#111827',
         primary: '#2563d6',
-        border: '#dce5ef',
-        surfaceAlt: '#f8fafc',
+        border: '#e5e7eb',
+        surfaceAlt: '#f9fafb',
         warn: '#a16207',
       })
       // 组件级也回到浅色：主按钮原色、输入框纯白、下拉箭头颜色回到浅色令牌
@@ -367,7 +372,7 @@ describe('外观：深色 / 浅色 / 跟随系统（真实浏览器）', () => {
       assert.equal(styles.input.backgroundColor, 'rgb(255, 255, 255)')
       // <select> 自己不许画箭头：箭头只在 .select-wrap::after 上
       assert.equal(styles.select.backgroundImage, 'none', '<select> 自己不该有箭头（会叠成两个）')
-      assert.equal(styles.caret.backgroundColor, 'rgb(91, 108, 130)', '浅色箭头取 --c-text-muted')
+      assert.equal(styles.caret.backgroundColor, 'rgb(100, 107, 120)', '浅色箭头取 --c-text-muted')
       assert.equal(styles.selectDisabled.backgroundImage, 'none', '禁用下拉同样不该有第二个箭头')
       assert.deepEqual(errors, [])
     } finally {

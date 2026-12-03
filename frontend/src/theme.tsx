@@ -38,11 +38,12 @@ export type ResolvedTheme = 'light' | 'dark'
 export const THEME_DARK_DOC_BACKGROUND = '#0f1116'
 
 /**
- * 窗口/浏览器 chrome 的底色：浅色沿用改动前的 `#f5f7fa`
- * （Electron 窗口底与 `index.html` 的 theme-color 原本就是这个值），深色用深底。
+ * 窗口/浏览器 chrome 的底色：与 CSS 的 `--c-bg`（窗口外框色）一致——
+ * 浅色 `#f3f4f6`，深色 `#0f1116`。Electron 窗口底（electron/theme-prefs.cjs）、
+ * `index.html` 的 theme-color 与首屏脚本用同一组值。
  */
 export const THEME_CHROME_BACKGROUND: Record<ResolvedTheme, string> = {
-  light: '#f5f7fa',
+  light: '#f3f4f6',
   dark: '#0f1116',
 }
 
