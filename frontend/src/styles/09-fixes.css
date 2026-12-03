@@ -5,21 +5,21 @@
    结果标签和值竖着堆在一起，读起来像两列断开的文字。 */
 .info-list {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-columns: 112px minmax(0, 1fr);
   column-gap: 16px;
-  row-gap: 9px;
+  row-gap: 10px;
   align-items: start;
   margin: 0;
 }
 .info-list dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-text-muted);
   line-height: 1.6;
 }
 .info-list dd {
   margin: 0;
-  font-size: 12.5px;
-  color: var(--c-text-secondary);
+  font-size: 13.5px;
+  color: var(--c-text);
   line-height: 1.6;
   word-break: break-word;
 }
@@ -64,54 +64,18 @@
 .wiki-tree-item.active .wiki-mark { color: var(--c-primary); }
 .wiki-lock { display: inline-flex; color: var(--c-text-muted); flex: 0 0 auto; }
 
-/* 上传区收窄：原来是一大块空白的虚线框，占掉半屏 */
-.dropzone { padding: 16px 20px; }
-.dropzone-title { font-size: 12.5px; }
-.dropzone-hint { margin-top: 3px; }
-
 /* 表格与卡片头里的文字按钮统一降权，红色只留给破坏性操作 */
 .card-head .btn-link,
 td .btn-link,
 .table-actions .btn-link { color: var(--c-text-secondary); font-weight: 500; }
 .card-head .btn-link:hover,
-td .btn-link:hover { color: var(--c-primary); }
-td .btn-link.danger { color: var(--c-danger); }
+td .btn-link:hover,
+.table-actions .btn-link:hover { color: var(--c-primary); }
+td .btn-link.danger,
+.table-actions .btn-link.danger { color: var(--c-danger); }
 
 /* 任务详情里的 embedding_signature 是长技术串，截断一行就够 */
 .task-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* 登录右侧：表单放进卡片，和左侧品牌区分层。右栏沿用全局点阵画布，
-   让白色登录卡和其余内容页的浮层卡片落在同一种底上。 */
-.login-panel { background: var(--canvas-bg); }
-.login-panel > * { max-width: 400px; }
-.login-panel h2 { margin-top: 0; }
-.login-panel form {
-  width: 100%;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-  padding: var(--space-card);
-}
-
-/* 登录/初始化：标题、表单、错误提示放在同一张卡里，避免「标题飘在卡片外」 */
-.login-card {
-  width: 100%;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-  padding: var(--space-card);
-}
-.login-card h2 { margin-top: 0; }
-.login-card .sub { margin-bottom: 18px; }
-.login-panel form {
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-}
-.login-foot { max-width: 400px; }
 
 /* 空会话：给示例问题，而不是一整屏空白 */
 .chat-empty {
@@ -120,36 +84,37 @@ td .btn-link.danger { color: var(--c-danger); }
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 64px 24px;
+  padding: 72px 24px 40px;
   text-align: center;
 }
 .chat-empty-icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
   display: grid;
   place-items: center;
   font-size: 18px;
-  color: var(--c-primary);
-  background: var(--c-primary-soft);
-  border: 1px solid var(--c-primary-soft-strong);
-  margin-bottom: 4px;
+  color: var(--c-on-accent);
+  background: var(--c-brand-mark);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 20px -6px rgba(37, 99, 214, 0.45);
+  margin-bottom: 8px;
 }
-.chat-empty-title { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
-.chat-empty-hint { font-size: 12.5px; color: var(--c-text-muted); max-width: 460px; line-height: 1.7; }
-.chat-samples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.chat-empty-title { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.chat-empty-hint { font-size: 14px; color: var(--c-text-muted); max-width: 480px; line-height: 1.7; }
+.chat-samples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
 .sample-chip {
   border: 1px solid var(--c-border);
   background: var(--c-surface);
   color: var(--c-text-secondary);
   border-radius: 999px;
-  padding: 7px 14px;
-  font-size: 12px;
+  padding: 8px 16px;
+  font-size: 13px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  box-shadow: var(--shadow-xs);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .sample-chip:hover { border-color: var(--c-primary-line); background: var(--c-primary-soft); color: var(--c-primary); }
-.chat-empty-tip { margin-top: 12px; font-size: 11px; color: var(--c-text-muted); }
+.chat-empty-tip { margin-top: 14px; font-size: 12px; color: var(--c-text-muted); }
 
 /* 知识库卡片底部的「删除」：默认降到次要色，悬停才变红，避免三张卡片上三块红字 */
 .kb-card-actions .btn-link { color: var(--c-text-muted); }
@@ -166,51 +131,38 @@ td .btn-link.danger { color: var(--c-danger); }
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 14px;
-  margin-bottom: 14px;
-  border-radius: var(--radius-card);
+  margin-bottom: 16px;
   border: 1px solid var(--c-info-line);
   background: var(--c-info-bg);
   color: var(--c-info-ink);
 }
 /* 聊天页是 content-flush（无内边距），横幅自己补一点留白，避免贴边 */
-.content-flush > .lock-banner { margin: 10px 14px 0; }
+.content-flush > .lock-banner { margin: 12px 16px 0; }
 .lock-banner-icon {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  border-radius: 8px;
   display: grid;
   place-items: center;
   background: var(--c-info-icon-bg);
   color: var(--c-primary);
-  font-size: 12px;
 }
 .lock-banner-body { min-width: 0; flex: 1; }
-.lock-banner-body strong { font-size: 12.5px; font-weight: 650; display: block; }
-.lock-banner-detail { font-size: 11.5px; color: var(--c-info-ink-soft); line-height: 1.55; }
+.lock-banner-body strong { display: block; }
 .lock-banner-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 
 /* 轮询失败提示条：出现在列表内部，保留上次数据的同时说清「这不是空列表」 */
 .poll-notice {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 9px 12px;
   margin: 0 0 10px;
-  border-radius: var(--radius);
   border: 1px solid var(--c-warn-line);
   background: var(--c-warn-bg);
   color: var(--c-warn-ink);
-  font-size: 12px;
-  line-height: 1.6;
 }
 .poll-notice-icon { flex: 0 0 auto; font-size: 12px; }
 .poll-notice-body { min-width: 0; }
-.poll-notice-body strong { font-size: 12px; font-weight: 650; display: block; }
-.poll-notice-detail { font-size: 11.5px; color: var(--c-warn); }
-/* 任务卡片内部左右有 16px 内边距，提示条跟着对齐，不然会顶到卡片边上 */
-.task-list > .poll-notice { margin: 12px 16px 4px; }
+.poll-notice-body strong { font-size: 13px; font-weight: 650; display: block; }
+.poll-notice-detail { font-size: 12.5px; color: var(--c-warn); }
+/* 任务卡片内部左右有 20px 内边距，提示条跟着对齐，不然会顶到卡片边上 */
+.task-list > .poll-notice { margin: 12px 20px 4px; }
 
 /* 任务心跳：和 stage 同一行，字号更小、颜色更淡，不跟进度条抢注意力 */
 .task-heartbeat { color: var(--c-icon-muted); }
@@ -219,40 +171,34 @@ td .btn-link.danger { color: var(--c-danger); }
 .task-hint {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--c-info-line);
   background: var(--c-info-bg);
   color: var(--c-info-ink);
-  font-size: 11.5px;
-  line-height: 1.6;
 }
 .task-hint-icon { flex: 0 0 auto; }
 
 /* ---------------------------------------------------------------- 提示条统一口径
-   此前页级说明条（离线 / Wiki 锁定 / 证据不足）分别写了 14px 与 10px 圆角、
-   12.5px 与 12px 字号、10px 14px / 9px 14px / 10px 12px 内边距，图标还有
-   26px 与 24px 两档，加上行内小提示，看起来像五六种不同组件。这里收成两档：
-   页级说明条用顶层卡片圆角，行内小提示用次级圆角；颜色一律由
-   --c-info-* / --c-warn-* / --c-danger-* 语义令牌区分，不再各写一套淡彩。 */
+   页级说明条（离线 / 后端忙 / 证据不足）与行内小提示收成两档：
+   页级用顶层卡片圆角、28px 图标块；行内用次级圆角、无图标块。
+   颜色一律由 --c-info-* / --c-warn-* / --c-danger-* 语义令牌区分。 */
 .offline-banner, .lock-banner, .insufficient-banner {
-  gap: 10px;
-  padding: 9px 13px;
+  gap: 12px;
+  padding: 12px 16px;
   border-radius: var(--radius-card);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
+.insufficient-banner { padding: 10px 14px; border-radius: var(--radius); }
 .offline-banner-icon, .lock-banner-icon {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
   border-radius: var(--radius-sm);
   font-size: 13px;
 }
-.offline-banner-body strong, .lock-banner-body strong { font-size: 12px; font-weight: 650; }
+.offline-banner-body strong, .lock-banner-body strong { font-size: 13.5px; font-weight: 600; }
 .offline-banner-detail, .lock-banner-detail {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--c-info-ink-soft);
   line-height: 1.6;
 }
@@ -260,7 +206,6 @@ td .btn-link.danger { color: var(--c-danger); }
   gap: 10px;
   padding: 9px 13px;
   border-radius: var(--radius);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
-

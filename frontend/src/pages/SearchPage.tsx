@@ -215,8 +215,8 @@ export default function SearchPage() {
                 </div>
               ) : null}
               {stats?.kb_coverage && Object.keys(stats.kb_coverage).length > 0 ? (
-                <div style={{ marginTop: 12 }}>
-                  <div className="section-title">各库入选分布</div>
+                <div style={{ marginTop: 16 }}>
+                  <div className="section-title" style={{ marginBottom: 8 }}>各库入选分布</div>
                   <div className="row row-wrap" style={{ gap: 8 }}>
                     {Object.entries(stats.kb_coverage).map(([name, n]) => (
                       <span key={name} className="coverage-chip">
@@ -228,8 +228,8 @@ export default function SearchPage() {
                 </div>
               ) : null}
               {stats?.query_terms && stats.query_terms.length > 0 ? (
-                <div style={{ marginTop: 12 }}>
-                  <div className="section-title">切分后的查询词</div>
+                <div style={{ marginTop: 16 }}>
+                  <div className="section-title" style={{ marginBottom: 6 }}>切分后的查询词</div>
                   <div className="row row-wrap" style={{ gap: 6 }}>
                     {stats.query_terms.map((t) => (
                       <span key={t} className="term-chip">
@@ -343,7 +343,7 @@ function StatsGrid({
   count: number
 }) {
   return (
-    <div className="kb-stats" style={{ paddingTop: 0, borderTop: 'none', gridTemplateColumns: 'repeat(6, 1fr)' }}>
+    <div className="kb-stats" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
       <div className="stat-cell">
         <span className="stat-value">{stats.candidate_total}</span>
         <span className="stat-label">候选数</span>

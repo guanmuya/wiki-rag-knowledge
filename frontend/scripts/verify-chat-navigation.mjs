@@ -591,7 +591,8 @@ try {
     await select(page, '会话 B', 2)
     await waitPromise(failed.responded.promise, 'failed B detail response')
     await waitFor(() => page.getByText('模拟会话读取失败', { exact: true }).isVisible(), 'detail failure visible')
-    const newButton = page.getByRole('button', { name: '+ 新建会话', exact: true })
+    // 2026-12 界面重做后「+」换成了图标（aria-hidden），按钮的可读名称就是「新建会话」
+    const newButton = page.getByRole('button', { name: '新建会话', exact: true })
     const enabled = await newButton.isEnabled()
     await check('new conversation remains available when detail fails', () => enabled)
     if (!enabled) return
@@ -671,7 +672,7 @@ try {
     await composer(page).fill(QUESTION)
     await composer(page).press('Enter')
     await waitPromise(firstCreate.arrived.promise, 'first draft create to arrive')
-    const newChat = page.getByRole('button', { name: '+ 新建会话', exact: true })
+    const newChat = page.getByRole('button', { name: '新建会话', exact: true })
     const enabled = await newChat.isEnabled()
     await check('new-chat action is available while the first draft is creating', () => enabled)
     if (!enabled) return

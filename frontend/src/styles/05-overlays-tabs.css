@@ -9,41 +9,43 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(17, 24, 39, 0.42);
-  backdrop-filter: blur(3px);
+  background: rgba(17, 24, 39, 0.4);
+  backdrop-filter: blur(2px);
+  animation: mask-in 0.14s ease-out;
 }
+@keyframes mask-in { from { opacity: 0; } }
 .modal {
   background: var(--c-surface);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--c-border);
   max-width: 100%;
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
-  animation: modal-in 0.16s ease-out;
+  animation: modal-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes modal-in { from { opacity: 0; transform: translateY(6px) scale(0.99); } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
 .modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: var(--space-card-head) 20px;
+  padding: 16px 16px 14px 22px;
   border-bottom: 1px solid var(--c-hairline);
 }
-.modal-head h3 { font-size: 15px; }
-.modal-body { padding: var(--space-card); overflow-y: auto; }
+.modal-head h3 { font-size: 16px; font-weight: 600; }
+.modal-body { padding: 20px 22px; overflow-y: auto; }
 .modal-foot {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: var(--space-card-head) 20px;
+  padding: 14px 22px;
   border-top: 1px solid var(--c-hairline);
-  background: transparent;
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--c-surface-alt);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
-.confirm-text { font-size: 13px; color: var(--c-text-secondary); line-height: 1.7; }
+.confirm-text { font-size: 14px; color: var(--c-text-secondary); line-height: 1.7; }
 
 .toast-stack {
   position: fixed;
@@ -53,41 +55,42 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 360px;
+  max-width: 380px;
 }
 .toast {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   background: var(--c-toast-bg);
   color: var(--c-toast-ink);
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 12.5px;
-  box-shadow: var(--shadow-md);
-  animation: toast-in 0.18s ease-out;
+  border-radius: var(--radius);
+  padding: 11px 16px;
+  font-size: 13px;
+  box-shadow: var(--shadow-lg);
+  animation: toast-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.toast-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-success); flex: 0 0 6px; }
+.toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c-success); flex: 0 0 7px; }
 .toast-error .toast-dot { background: var(--c-danger); }
 .toast-text { line-height: 1.5; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
-/* ---------------------------------------------------------------- 12 Tabs */
+/* ---------------------------------------------------------------- 12 Tabs
+   下划线页签：选中项文字转深色、下面一条 2px 主色线；数量徽标跟着变色。 */
 .tabs {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 10px;
+  gap: 4px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--c-border);
-  background: var(--c-surface);
+  background: transparent;
   overflow-x: auto;
 }
 .tab {
   position: relative;
   border: none;
   background: none;
-  padding: 12px 12px 11px;
-  font-size: 13px;
+  padding: 12px 10px 11px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-text-muted);
   cursor: pointer;
@@ -98,40 +101,38 @@
   transition: color 0.15s ease;
 }
 .tab:hover { color: var(--c-text); }
-.tab.active { color: var(--c-primary); font-weight: 600; }
+.tab.active { color: var(--c-text); font-weight: 600; }
 .tab.active::after {
   content: "";
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 6px;
+  right: 6px;
   bottom: -1px;
   height: 2px;
   border-radius: 2px;
   background: var(--c-primary);
 }
 .tab-badge {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   background: var(--c-surface-sunken);
   color: var(--c-text-muted);
   border-radius: 999px;
-  padding: 0 6px;
-  line-height: 16px;
+  padding: 0 7px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
 }
 .tab.active .tab-badge { background: var(--c-primary-soft); color: var(--c-primary); }
 
-/* 页签放进卡片里时不要自带底色：卡片本身已是白底，子元素的不透明背景会盖住
-   卡片的圆角，四个角看起来就是方的（模型设置页的页签条就是这样）。
-   也不要让页签条成为滚动容器：.tabs 的 overflow-x: auto 会连带把 overflow-y 算成
+/* 页签放进卡片里时不要成为滚动容器：.tabs 的 overflow-x: auto 会连带把 overflow-y 算成
    auto，激活项 2px 下划线（bottom: -1px）多出的 1px 就会挤出一条竖向滚动条，
    卡片右端因此看起来像一块带滚轮的方块。卡片里的页签不需要横向滚动。 */
 .card > .tabs { background: transparent; overflow: visible; }
 
 /* 分段控件（卡片 / 表格视图切换、用量页时间范围与图表切换）。
-   这里只保留一套实现：.view-switch 与用量页的 .usage-segment 共用同一口径，
-   不再各自写一遍「凹槽 + 白底激活块」，避免两处圆角 / 高度 / 内边距各差一点。
-   不复用 .tabs —— 页签容器带 overflow-x: auto，放在这里会挤出横竖两条滚动条，
-   激活项的下划线也会被裁掉，看起来像一块没对齐的白色方块。 */
+   这里只保留一套实现：.view-switch 与用量页的 .usage-segment 共用同一口径。
+   不复用 .tabs —— 页签容器带 overflow-x: auto，放在这里会挤出横竖两条滚动条。
+   高度与默认按钮一致（34px），并排放在页头时上下对齐。 */
 .view-switch, .usage-segment {
   display: inline-flex;
   align-items: center;
@@ -144,15 +145,15 @@
 .view-switch-item, .usage-segment button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   height: 26px;
-  padding: 0 10px;
+  padding: 0 11px;
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--c-text-secondary);
-  font-size: 12.5px;
-  font-weight: 550;
+  color: var(--c-text-muted);
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -160,20 +161,16 @@
 }
 .view-switch-item svg { display: block; flex: 0 0 auto; }
 .view-switch-item:not(.active):hover, .usage-segment button:not(.selected):hover {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.6);
   color: var(--c-text);
 }
 .view-switch-item.active, .usage-segment button.selected {
-  background: var(--c-surface);
-  color: var(--c-primary);
+  background: var(--c-surface-raised);
+  color: var(--c-text);
   font-weight: 600;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08), 0 0 0 1px rgba(16, 24, 40, 0.04);
 }
 .view-switch-item:focus-visible, .usage-segment button:focus-visible {
   box-shadow: var(--ring);
   color: var(--c-text);
 }
-.view-switch-item.active:focus-visible, .usage-segment button.selected:focus-visible {
-  color: var(--c-primary);
-}
-

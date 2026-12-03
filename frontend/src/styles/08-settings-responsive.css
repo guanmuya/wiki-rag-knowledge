@@ -11,24 +11,24 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-sm);
   background: var(--c-surface);
 }
-.grant-name { font-size: 12.5px; font-weight: 500; flex: 1; min-width: 0; }
+.grant-name { font-size: 13.5px; font-weight: 500; flex: 1; min-width: 0; }
 /* 授权行里的权限下拉是行内控件，跟 .grant-row 的紧凑内边距对齐；其余外观仍走共享
    .select（外框、聚焦环、箭头），只在高度与右内边距上收一档。 */
 .grant-row .select {
   height: 30px;
   padding: 0 26px 0 9px;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: var(--radius-sm);
 }
 .grant-row .select-wrap::after { right: 9px; width: 10px; height: 10px; mask-size: 10px 10px; }
 
 /* 模型按用途分组：每组是一张可折叠的卡片。刻意不用 overflow:hidden 收圆角，
-   否则会破坏 .table thead th 相对视口的 sticky 吸顶（见 9 表格的注释）。 */
+   否则会破坏 .table thead th 相对面板的 sticky 吸顶（见 9 表格的注释）。 */
 .model-group {
   border: 1px solid var(--c-border);
   border-radius: var(--radius-card);
@@ -40,8 +40,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 48px;
-  padding: var(--space-card-head) 18px;
+  min-height: 52px;
+  padding: 10px 16px 10px 18px;
   border-bottom: 1px solid var(--c-hairline);
 }
 .model-group.is-collapsed .model-group-title { border-bottom: none; }
@@ -62,16 +62,17 @@
 .model-group-icon {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border-radius: 8px;
-  background: var(--c-surface-sunken);
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-alt);
+  border: 1px solid var(--c-border);
   color: var(--c-text-secondary);
 }
-.model-group-name { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.model-group-name { font-size: 14.5px; font-weight: 600; white-space: nowrap; }
 .model-group-count {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--c-text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -83,25 +84,26 @@
   flex: 0 0 auto;
   height: 30px;
   padding: 0 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
   background: var(--c-surface);
-  color: var(--c-text-secondary);
-  font-size: 12px;
+  color: var(--c-text);
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  box-shadow: var(--shadow-xs);
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .model-group-add:hover {
-  background: var(--c-primary-soft);
-  border-color: var(--c-primary-soft-strong);
-  color: var(--c-primary-hover);
+  background: var(--c-hover-soft);
+  border-color: var(--c-border-hover);
 }
 /* 展开时表格是卡片下半部分：去掉自己的外框，只留底部圆角。 */
 .model-group .table-wrap {
   border: none;
   border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: transparent;
 }
 .model-group .table-wrap .table thead tr:first-child th:first-child,
 .model-group .table-wrap .table thead tr:first-child th:last-child {
@@ -129,7 +131,7 @@
   border: none;
   background: none;
   padding: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-text-secondary);
   cursor: pointer;
 }
@@ -141,7 +143,7 @@
   width: 100%;
   min-height: 110px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
   padding: 10px 12px;
   border: 1px solid var(--c-border-strong);
@@ -150,41 +152,34 @@
   color: var(--c-text);
   resize: vertical;
 }
-.test-ok { color: var(--c-success); font-size: 12px; font-weight: 600; }
+.test-ok { color: var(--c-success); font-size: 12.5px; font-weight: 600; }
 
-/* ---------------------------------------------------------------- 22 离线提示条 */
+/* ---------------------------------------------------------------- 22 离线提示条
+   具体尺寸与三种提示条共用的口径在 09-fixes.css 末尾「提示条统一口径」一节。 */
 .offline-banner {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  border-radius: var(--radius-card);
+  margin-bottom: 20px;
   border: 1px solid var(--c-info-line);
   background: var(--c-info-bg);
   color: var(--c-info-ink);
 }
 .offline-banner-icon {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
-  border-radius: 8px;
   display: grid;
   place-items: center;
   background: var(--c-info-icon-bg);
   color: var(--c-primary);
-  font-size: 13px;
 }
 .offline-banner-body { min-width: 0; flex: 1; }
-.offline-banner-body strong { font-size: 12.5px; font-weight: 650; display: block; }
-.offline-banner-detail { font-size: 11.5px; color: var(--c-info-ink-soft); line-height: 1.55; }
-.offline-banner-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.offline-banner-body strong { display: block; }
+.offline-banner-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 
 /* ---------------------------------------------------------------- 23 响应式 */
 @media (max-width: 1180px) {
-  .content { padding: 20px 20px 36px; }
+  .content { padding: 24px 24px 40px; }
   /* 问答 / Agent 是整屏布局，不能继承普通页面的内边距，否则底部输入框会被
-     这圈留白顶离视口底边，长会话时看起来仍「没有固定在最底下」。 */
+     这圈留白顶离面板底边。 */
   .content.content-flush { padding: 0; }
   .wiki-layout { grid-template-columns: 1fr; }
   .wiki-tree {
@@ -202,6 +197,7 @@
     left: 0;
     top: 0;
     bottom: 0;
+    height: auto;
     transform: translateX(-100%);
     visibility: hidden;
     transition: transform 0.2s ease, visibility 0s linear 0.2s;
@@ -214,7 +210,7 @@
     inset: 0;
     z-index: 29;
     border: 0;
-    background: rgba(15, 28, 46, 0.36);
+    background: rgba(17, 24, 39, 0.36);
     cursor: pointer;
   }
   .mobile-only { display: inline-grid !important; }
@@ -227,7 +223,7 @@
     left: 0;
     top: 0;
     bottom: 0;
-    width: 264px;
+    width: 272px;
     transform: translateX(-100%);
     visibility: hidden;
     transition: transform 0.2s ease, visibility 0s linear 0.2s;
@@ -238,22 +234,24 @@
 }
 
 @media (max-width: 720px) {
+  .content { padding: 18px 16px 32px; }
   .page-head { flex-direction: column; align-items: stretch; }
   .page-head-actions { justify-content: flex-start; flex-wrap: wrap; }
   .kb-grid { grid-template-columns: 1fr; }
-  .kb-stats { grid-template-columns: repeat(2, 1fr); }
-  .chat-scroll { padding: 16px 14px 8px; }
-  .chat-composer { padding: 10px 12px 8px; }
-  .composer-hint { gap: 8px; }
+  .kb-stats { grid-template-columns: repeat(2, 1fr); row-gap: 10px; }
+  .kb-stats .stat-cell:nth-child(3) { border-left: none; }
+  .chat-scroll { padding: 18px 14px 8px; }
+  .chat-composer { padding: 6px 12px 12px; }
+  .composer-hint { gap: 4px 10px; }
   .msg-user .msg-bubble { max-width: 88%; }
-  .detail-title { font-size: 18px; }
+  .detail-title { font-size: 20px; }
   .table-wrap { overflow-x: auto; }
   .table th, .table td { padding: 9px 10px; }
   .modal { width: 100% !important; }
   .login-panel { padding: 32px 20px; }
   .offline-banner, .lock-banner {
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
     align-items: start;
     gap: 8px 12px;
   }
@@ -264,33 +262,45 @@
 }
 
 /* ---------------------------------------------------------------- 24 细节修正 */
-.nav-icon { display: grid; place-items: center; }
-.nav-icon svg { display: block; }
-
-.detail-hero { margin-bottom: 16px; overflow: hidden; }
-.detail-hero .detail-head { padding: 15px 20px 12px; margin: 0; gap: 6px; }
-.detail-hero .tabs {
-  border-top: 1px solid var(--c-hairline);
-  border-bottom: none;
-  padding: 0 10px;
+/* 知识库详情页头：不再是一张卡，直接落在面板上；页签是一条通栏下划线。 */
+.detail-hero {
+  margin-bottom: 0;
+  overflow: visible;
   background: transparent;
+  border: none;
+  border-radius: 0;
 }
-.detail-hero .tab.active::after { bottom: 0; }
+.detail-hero .detail-head { padding: 0; margin: 0 0 18px; gap: 8px; }
+/* 页级页签（知识库详情、模型设置）：贴着内容左缘的一条通栏下划线 */
+.detail-hero .tabs,
+.page-tabs {
+  gap: 22px;
+  padding: 0;
+  border-top: none;
+  border-bottom: 1px solid var(--c-border);
+  background: transparent;
+  overflow: visible;
+}
+.page-tabs { margin-bottom: 20px; }
+.detail-hero .tab,
+.page-tabs .tab { padding: 10px 2px 12px; }
+.detail-hero .tab.active::after,
+.page-tabs .tab.active::after { left: 0; right: 0; bottom: -1px; }
 .back-link {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: none;
   background: none;
   padding: 0;
-  margin-bottom: 2px;
-  font-size: 12px;
+  margin-bottom: 4px;
+  font-size: 13px;
   color: var(--c-text-muted);
   cursor: pointer;
 }
 .back-link:hover { color: var(--c-primary); }
-.detail-title h1 { font-size: 20px; }
+.detail-title h1 { font-size: 24px; font-weight: 650; }
 
-.card .state-block { padding: 26px 18px; }
-.card .state-icon { width: 36px; height: 36px; font-size: 13px; }
-
-/* 登录页左侧：淡蓝纯色面板（不再使用渐变） */
-
+.card .state-block { padding: 32px 18px; }
+.card .state-icon { width: 40px; height: 40px; font-size: 13px; }

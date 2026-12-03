@@ -15,10 +15,11 @@ const { join } = require('node:path')
 const MODES = ['system', 'light', 'dark']
 
 /**
- * 窗口底色。浅色沿用改动前的 `#f5f7fa`（用户截图即基准，不顺手改）；
- * 深色与 `12-theme.css` 里深色 `--c-bg: #0f1116` 相同，启动第一帧不会跳色。
+ * 窗口底色，与 CSS 的 `--c-bg`（窗口外框色）一致，启动第一帧不会跳色：
+ * 浅色 `#f3f4f6`（01-tokens-base.css），深色 `#0f1116`（12-theme.css）。
+ * 改这里必须同时改 `public/theme-boot.js`、`src/theme.tsx`、`index.html` 的 theme-color。
  */
-const BACKGROUND = { light: '#f5f7fa', dark: '#0f1116' }
+const BACKGROUND = { light: '#f3f4f6', dark: '#0f1116' }
 
 const FILE_NAME = 'appearance.json'
 

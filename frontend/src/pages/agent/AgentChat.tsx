@@ -189,6 +189,7 @@ export function AgentChat({
           />
           <Button
             variant="primary"
+            className="composer-send"
             onClick={onSend}
             disabled={!draft.trim() || sending || isBusy || coreUnavailable}
             loading={sending}

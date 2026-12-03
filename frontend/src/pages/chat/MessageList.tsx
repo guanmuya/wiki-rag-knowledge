@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { MessageInsights } from '../../components/Evidence'
 import { Markdown } from '../../components/Markdown'
-import { IconChevronDown, IconChevronRight, IconMessage } from '../../components/icons'
+import { IconChevronDown, IconChevronRight, IconMessage, IconSparkle } from '../../components/icons'
 import { SkeletonLines, Spinner } from '../../components/ui'
 import type { ChatMessage, ThinkingStream } from '../../types'
 import { formatMs, formatTime } from '../../utils'
@@ -49,11 +49,20 @@ export function EmptyThread({
   )
 }
 
+/** 助手头像：品牌渐变小方块里一枚星形图标（比「AI」两个字母更干净，读屏用 aria-label）。 */
+function AssistantAvatar() {
+  return (
+    <div className="msg-avatar" role="img" aria-label="助手">
+      <IconSparkle size={15} />
+    </div>
+  )
+}
+
 /** 「正在检索并生成回答」占位：本页刚发出的提问与服务端 pending 消息共用同一套样式。 */
 export function GeneratingBubble() {
   return (
     <div className="msg msg-assistant">
-      <div className="msg-avatar">AI</div>
+      <AssistantAvatar />
       <div className="msg-main">
         <div className="msg-bubble">
           <div className="row" style={{ gap: 8 }}>
@@ -75,7 +84,7 @@ export function StreamingBubble({ stream }: { stream: ThinkingStream }) {
   const done = stream.phase === 'done'
   return (
     <div className="msg msg-assistant">
-      <div className="msg-avatar">AI</div>
+      <AssistantAvatar />
       <div className="msg-main">
         <div className="thinking-card">
           <button
@@ -143,7 +152,7 @@ export function MessageBubble({
   if (!isUser && message.status === 'failed') {
     return (
       <div className="msg msg-assistant">
-        <div className="msg-avatar">AI</div>
+        <AssistantAvatar />
         <div className="msg-main">
           <div className="msg-bubble msg-failed">
             {message.content || '这次回答没有生成完成，可以重新提问。'}
@@ -159,7 +168,7 @@ export function MessageBubble({
 
   return (
     <div className={`msg ${isUser ? 'msg-user' : 'msg-assistant'}`}>
-      <div className="msg-avatar">{isUser ? userName.slice(0, 1) : 'AI'}</div>
+      {isUser ? <div className="msg-avatar">{userName.slice(0, 1)}</div> : <AssistantAvatar />}
       <div className="msg-main">
         <div className="msg-bubble">
           {isUser ? (

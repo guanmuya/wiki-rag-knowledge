@@ -231,3 +231,23 @@ export function IconTerminal(props: IconProps) {
     </Svg>
   )
 }
+
+/** 退出登录：门框 + 向外的箭头 */
+export function IconLogout(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 16.5H5.5A1.5 1.5 0 0 1 4 15V5a1.5 1.5 0 0 1 1.5-1.5H8" />
+      <path d="M12.5 13.5 16 10l-3.5-3.5M16 10H8" />
+    </Svg>
+  )
+}
+
+/** 助手头像：一大一小两颗四角星（「生成」的通用隐喻，不指向任何具体厂商） */
+export function IconSparkle(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M9 3.5c.4 2.9 1.6 4.1 4.5 4.5-2.9.4-4.1 1.6-4.5 4.5-.4-2.9-1.6-4.1-4.5-4.5C7.4 7.6 8.6 6.4 9 3.5Z" />
+      <path d="M14.5 12c.2 1.5.8 2.1 2.3 2.3-1.5.2-2.1.8-2.3 2.3-.2-1.5-.8-2.1-2.3-2.3 1.5-.2 2.1-.8 2.3-2.3Z" />
+    </Svg>
+  )
+}

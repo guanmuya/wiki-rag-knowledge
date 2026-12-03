@@ -1,22 +1,25 @@
 /* 样式系统分片（体检清单 P2-6）：由 styles.css 按顺序 @import 进来。顺序即级联顺序，不要单独引入，也不要用构建工具重排。 */
 
-/* ---------------------------------------------------------------- 3 布局 */
+/* ---------------------------------------------------------------- 3 布局
+   窗口 = 灰色外框（侧栏落在上面）+ 右侧一整块内嵌白色面板（.main）。
+   面板自己是滚动容器：窗口本身永远不滚动，侧栏因此天然常驻；
+   面板里的吸顶元素（表头、Wiki 目录）都相对面板顶部定位（--topbar-h，桌面端为 0）。 */
 .app-shell {
   display: flex;
-  min-height: 100vh;
-  background: var(--canvas-bg);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--c-bg);
 }
 
 .sidebar {
   width: var(--sidebar-w);
   flex: 0 0 var(--sidebar-w);
-  background: var(--c-surface);
-  border-right: 1px solid var(--c-border);
+  background: var(--c-bg);
   display: flex;
   flex-direction: column;
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  height: 100%;
+  min-height: 0;
   z-index: 30;
 }
 
@@ -24,28 +27,29 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 20px 16px 16px;
+  padding: 18px 16px 14px 20px;
 }
 
 .brand-mark {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  border-radius: 10px;
-  background: var(--c-primary);
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 9px;
+  background: var(--c-brand-mark);
   color: var(--c-on-accent);
   display: grid;
   place-items: center;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(16, 24, 40, 0.18);
 }
 
 .brand-text { min-width: 0; }
 .brand-text strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 650;
+  letter-spacing: -0.01em;
   line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -53,9 +57,8 @@
 }
 .brand-text span {
   display: block;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--c-text-muted);
-  letter-spacing: 0.02em;
   margin-top: 1px;
 }
 
@@ -63,61 +66,70 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 2px 10px 12px;
+  padding: 2px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
+.nav-group { display: flex; flex-direction: column; gap: 1px; }
 .nav-group-label {
-  margin: 20px 10px 8px;
-  font-size: 11px;
-  font-weight: 600;
+  margin: 18px 10px 6px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--c-text-muted);
 }
-.nav-group:first-child .nav-group-label { margin-top: 4px; }
+.nav-group:first-child .nav-group-label { margin-top: 6px; }
 
 .nav-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: 34px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--c-text-secondary);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.nav-item:hover { background: var(--c-surface-sunken); color: var(--c-text); text-decoration: none; }
-.nav-item.active {
-  background: var(--c-primary-soft);
-  color: var(--c-primary);
+.nav-item:hover { background: var(--c-nav-hover); color: var(--c-text); text-decoration: none; }
+/* 选中项是一块浮起的白：和右侧白色面板同色，像是「从面板里伸出来的标签」 */
+.nav-item.active,
+.nav-item.active:hover {
+  background: var(--c-nav-active);
+  color: var(--c-text);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 0 0 1px rgba(16, 24, 40, 0.06);
 }
-.nav-item.active .nav-icon { opacity: 1; }
 .nav-icon {
   width: 18px;
-  text-align: center;
-  font-size: 13px;
-  opacity: 0.7;
   flex: 0 0 18px;
+  display: grid;
+  place-items: center;
+  color: var(--c-text-muted);
 }
+.nav-icon svg { display: block; }
+.nav-item:hover .nav-icon { color: var(--c-text-secondary); }
+.nav-item.active .nav-icon { color: var(--c-primary); }
 
 .sidebar-foot {
-  border-top: 1px solid var(--c-border);
-  padding: 10px;
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 
+/* 当前用户：一张小白卡，右侧是退出按钮 */
 .user-chip {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px;
-  border-radius: 10px;
+  padding: 8px 6px 8px 8px;
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  box-shadow: var(--shadow-xs);
 }
 .avatar {
   width: 30px;
@@ -128,51 +140,69 @@
   color: var(--c-primary);
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
 }
-.user-meta { min-width: 0; }
+.user-meta { min-width: 0; flex: 1; }
 .user-meta strong {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.user-meta span { display: block; font-size: 11px; color: var(--c-text-muted); }
+.user-meta span { display: block; font-size: 12px; line-height: 1.35; color: var(--c-text-muted); }
+.user-logout { flex: 0 0 auto; width: 28px; height: 28px; }
+.user-logout:hover { color: var(--c-danger); background: var(--c-danger-soft); }
 
 .desktop-data-link {
   border: none;
   background: none;
   color: var(--c-text-muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
-  padding: 2px 8px;
+  padding: 0 8px;
   cursor: pointer;
   border-radius: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.desktop-data-link:hover { color: var(--c-text-secondary); background: var(--c-hover-soft); }
+.desktop-data-link:hover { color: var(--c-text-secondary); }
 
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-
-/* 智能问答 / 个人 Agent 是整屏布局：main 必须有确定高度，content 的 flex:1 与
-   chat-shell 的 height:100% 才能把消息区约束在视口内。否则整页随会话一起变高，
-   flex:1 的消息区不会自己滚动，底部输入框会被顶到视口外面。 */
-.main-flush { height: 100vh; height: 100dvh; min-height: 0; }
-
-.topbar {
-  height: var(--topbar-h);
-  flex: 0 0 var(--topbar-h);
+/* 内嵌内容面板 */
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
+  flex-direction: column;
+  margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) 0;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: relative;
+}
+
+/* 智能问答 / 个人 Agent 是整屏布局：面板本身不滚，由消息区自己滚动，
+   底部输入框因此始终贴在面板底边，左侧会话列表也不会随会话一起滚走。 */
+.main-flush { overflow: hidden; }
+
+/* 桌面端没有顶栏：面包屑和右上角身份信息与页面标题、侧栏底部的用户卡重复。
+   窄屏（侧栏收成抽屉）时它才出现，承载菜单按钮与当前页名，见本文件末尾。 */
+.topbar {
+  display: none;
+  height: 52px;
+  flex: 0 0 52px;
   align-items: center;
   gap: 10px;
-  padding: 0 24px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: saturate(180%) blur(10px);
+  padding: 0 16px;
+  background: var(--c-surface);
   border-bottom: 1px solid var(--c-border);
   position: sticky;
   top: 0;
@@ -185,7 +215,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--c-text-muted);
   min-width: 0;
 }
@@ -204,47 +234,54 @@
   align-items: center;
   gap: 10px;
 }
-.topbar-user { font-size: 12.5px; color: var(--c-text-secondary); }
+.topbar-user { font-size: 13px; color: var(--c-text-secondary); }
 
 .content {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 24px 28px 44px;
-  flex: 1;
-  min-height: 0;
+  padding: 28px 36px 48px;
+  flex: 1 0 auto;
 }
 .content-flush {
   padding: 0;
   max-width: none;
   display: flex;
   flex-direction: column;
-  /* 问答 / Agent 是整屏布局：内容区高度钉在视口内，由消息区自己滚动。
-     否则长会话会把整页撑高，左侧会话列表随页面一起滚走，看起来「停在上面」。 */
-  flex: 0 0 auto;
-  height: calc(100vh - var(--topbar-h));
-  height: calc(100dvh - var(--topbar-h));
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
 }
 
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--gap-grid);
-  margin-bottom: var(--gap-stack);
+  min-height: 36px;
+  margin-bottom: 24px;
 }
-.page-head h1 { font-size: 22px; }
-.page-head .sub { margin-top: 4px; }
-.page-head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; flex: 0 0 auto; }
+.page-head h1 { font-size: 24px; font-weight: 650; }
+.page-head .sub { margin-top: 6px; font-size: 13.5px; }
+.page-head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
 
 .section-title {
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--c-text-muted);
 }
 
 .mobile-only { display: none !important; }
 
+/* 窄屏：侧栏变抽屉，面板贴满窗口，顶栏出现 */
+@media (max-width: 1024px) {
+  :root { --topbar-h: 52px; }
+  .main {
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .topbar { display: flex; }
+}

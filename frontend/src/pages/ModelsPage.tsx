@@ -259,24 +259,27 @@ export default function ModelsPage() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="tabs" style={{ padding: '0 12px', borderBottom: 'none' }}>
-          <button
-            type="button"
-            className={`tab ${tab === 'models' ? 'active' : ''}`}
-            onClick={() => setTab('models')}
-          >
-            供应商与模型
-          </button>
-          <button
-            type="button"
-            className={`tab ${tab === 'audit' ? 'active' : ''}`}
-            onClick={() => setTab('audit')}
-          >
-            审计日志
-            {auditLoaded ? <span className="tab-badge">{auditTotal}</span> : null}
-          </button>
-        </div>
+      {/* 页级页签：一条通栏下划线，和知识库详情页同一种形态（不再套一张卡片） */}
+      <div className="tabs page-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'models'}
+          className={`tab ${tab === 'models' ? 'active' : ''}`}
+          onClick={() => setTab('models')}
+        >
+          供应商与模型
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'audit'}
+          className={`tab ${tab === 'audit' ? 'active' : ''}`}
+          onClick={() => setTab('audit')}
+        >
+          审计日志
+          {auditLoaded ? <span className="tab-badge">{auditTotal}</span> : null}
+        </button>
       </div>
 
       {tab === 'audit' ? (

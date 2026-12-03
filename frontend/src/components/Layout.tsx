@@ -6,7 +6,7 @@ import OfflineBanner from './OfflineBanner'
 import LockBanner from './LockBanner'
 import ErrorBoundary from './ErrorBoundary'
 import ThemeSwitch from './ThemeSwitch'
-import { IconClose, IconMenu } from './icons'
+import { IconClose, IconLogout, IconMenu } from './icons'
 
 interface NavItem {
   to: string
@@ -294,12 +294,23 @@ export default function Layout() {
           {/* 外观档位放在这里：与「我是谁 / 数据在哪 / 退出」同属底部个人区，
               桌面端常驻可见，移动端随抽屉一起出现。 */}
           <ThemeSwitch />
+          {/* 当前用户是一张小白卡，退出放在卡片右侧：和「我是谁」放在一起，
+              不再单独占一整行按钮。 */}
           <div className="user-chip">
             <div className="avatar">{initials(user?.display_name || user?.username || '?')}</div>
             <div className="user-meta">
               <strong>{user?.display_name || user?.username}</strong>
               <span>{isAdmin ? '管理员' : '普通员工'}</span>
             </div>
+            <button
+              type="button"
+              className="icon-btn user-logout"
+              aria-label="退出登录"
+              title="退出登录"
+              onClick={handleLogout}
+            >
+              <IconLogout size={16} />
+            </button>
           </div>
           {appInfo && (
             <button
@@ -311,9 +322,6 @@ export default function Layout() {
               数据目录 · v{appInfo.version}
             </button>
           )}
-          <button type="button" className="btn btn-ghost btn-sm full" onClick={handleLogout}>
-            退出登录
-          </button>
         </div>
       </aside>
 
@@ -351,7 +359,8 @@ export default function Layout() {
           <ErrorBoundary key={location.pathname}>
             <Outlet />
           </ErrorBoundary>
-        </main>      </div>
+        </main>
+      </div>
     </div>
   )
 }

@@ -4,117 +4,140 @@
    企业知识库 · 设计系统
    目标：干净、克制、信息密度高的企业知识工作台（不是 2018 年后台模板）
    结构：1 令牌 / 2 基础 / 3 布局 / 4 按钮 / 5 表单 / 6 徽标
+
+   版式（2026-12 重做）：
+   - 窗口是一层中性灰「外框」（--c-bg），侧栏直接落在外框上；
+   - 内容区是一整块内嵌的白色面板（圆角 + 描边 + 轻投影），页面在面板里滚动；
+   - 面板里的分区一律是「白底 + 1px 描边」，不再叠阴影、不再铺点阵画布；
+   - 颜色以中性灰为主，蓝色只给主操作、焦点与选中指示。
    ========================================================================= */
 
 :root {
-  /* 画布：纯白底 + 22px 点阵，替代原先整片淡蓝灰的空白留白。
-     用一条变量统一 body / 应用外壳 / 启动页，避免三处各写一遍。 */
-  --c-bg: #ffffff;
+  /* 表面层级：外框（窗口底 / 侧栏）< 内容面板与卡片（纯白）。
+     外框色同时是 Electron 窗口第一帧的底色（electron/theme-prefs.cjs、public/theme-boot.js、
+     src/theme.tsx 三处常量与这里一致，改一处要成对改）。 */
+  --c-bg: #f3f4f6;
   --c-bg-elevated: #ffffff;
   --c-surface: #ffffff;
-  --c-surface-alt: #f8fafc;
-  --c-surface-sunken: #edf2f8;
-
-  --c-dot: #d2ddec;
-  --canvas-bg: radial-gradient(circle, var(--c-dot) 1px, transparent 1.2px) 0 0 / 22px 22px,
-    var(--c-bg);
+  --c-surface-alt: #f9fafb;
+  --c-surface-sunken: #f1f2f5;
+  /* 面板里的次级栏（问答页会话列表）：比面板暗半档。深色下要比面板更暗而不是更亮，
+     所以单独一个令牌，不和 --c-surface-alt 共用。 */
+  --c-surface-dim: #f9fafb;
+  /* 分段控件的选中块：浅色下就是白，深色下比凹槽更亮（见 12-theme.css） */
+  --c-surface-raised: #ffffff;
 
   /* 描边 */
-  --c-border: #dce5ef;
-  --c-border-strong: #bccbdb;
-  --c-hairline: #e9eef5;
+  --c-border: #e5e7eb;
+  --c-border-strong: #d4d8de;
+  --c-hairline: #eef0f3;
 
-  /* 文字（冷调深蓝灰） */
-  --c-text: #142338;
-  --c-text-secondary: #40516a;
-  --c-text-muted: #5b6c82;
+  /* 文字：三档，对白底约 17:1 / 9.6:1 / 5.4:1 */
+  --c-text: #111827;
+  --c-text-secondary: #3f4653;
+  --c-text-muted: #646b78;
 
-  /* 蓝色用于主操作和选中状态，其余颜色只区分状态 */
+  /* 蓝色只用于主操作、焦点与选中指示，其余颜色只区分状态 */
   --c-primary: #2563d6;
-  --c-primary-hover: #1e50ae;
-  --c-primary-soft: #eaf2ff;
-  --c-primary-soft-strong: #d8e7ff;
+  --c-primary-hover: #1d4fb0;
+  --c-primary-soft: #eef4ff;
+  --c-primary-soft-strong: #dce7fd;
 
   --c-success: #0f766e;
-  --c-success-soft: #eefaf6;
+  --c-success-soft: #ecf8f4;
   --c-warn: #a16207;
-  --c-warn-soft: #fff8e8;
+  --c-warn-soft: #fef7e7;
   --c-danger: #cf3b3b;
-  --c-danger-soft: #fdf1f1;
-  --c-partial: #5b7290;
-  --c-partial-soft: #eef3fa;
+  --c-danger-soft: #fdf2f2;
+  --c-partial: #5b6b80;
+  --c-partial-soft: #f0f2f5;
   --c-info: #1f6fb2;
-  --c-info-soft: #eaf4fc;
+  --c-info-soft: #ebf4fb;
 
   /* 语义补充层：把各分片里散落的近似色收敛到同一套口径。
-     取值沿用既有主色 / 状态色，只补「底色 / 描边 / 文字」与交互态，
      页面样式一律引用变量，不再直接写十六进制色值。 */
   /* 中性交互面 */
-  --c-hover: #f2f3f8;        /* 中性悬停底：按钮 / 列表项 / 会话项 */
-  --c-hover-soft: #fafbff;   /* 极浅蓝悬停底：表格行 / 可点击卡片 */
-  --c-placeholder: #a7adbd;
-  --c-icon-muted: #9aa1b4;
-  --c-neutral-ink: #5b6274;  /* 中性徽标文字 */
-  --c-border-hover: #c3c8d6;
-  --c-track: #d9dde8;        /* 开关滑道 */
-  --c-scroll-thumb: #d3d7e2;
-  --c-scroll-thumb-hover: #b9bfcf;
+  --c-hover: #f3f4f6;        /* 中性悬停底：按钮 / 列表项 / 会话项 */
+  --c-hover-soft: #f9fafb;   /* 更浅的悬停底：表格行 / 可点击卡片 */
+  --c-placeholder: #9ca3af;
+  --c-icon-muted: #9aa0ab;
+  --c-neutral-ink: #4b5563;  /* 中性徽标文字 */
+  --c-border-hover: #c2c7cf;
+  --c-track: #d5d9df;        /* 开关滑道 */
+  --c-scroll-thumb: #d3d6dc;
+  --c-scroll-thumb-hover: #b6bcc6;
   --c-on-accent: #ffffff;     /* 有色按钮 / 开关滑块上的反色文字与图形 */
 
-  /* 主色的浅描边与深墨：气泡 / 引用 / 品牌块 */
-  --c-primary-line: #c9dcf5;
-  --c-primary-ink: #17324f;
-  --c-primary-tint: #8fb3f2;  /* 图表序列用的中蓝，主色的浅饱和变体 */
+  /* 侧栏（落在外框上）：悬停压暗一点，选中项浮起成一块白 */
+  --c-nav-hover: rgba(17, 24, 39, 0.05);
+  --c-nav-active: #ffffff;
+
+  /* 主色的浅描边与深墨：选中态描边 / 引用竖线 / 品牌块 */
+  --c-primary-line: #c4d6f8;
+  --c-primary-ink: #173a7a;
+  --c-primary-tint: #8fb0ee;  /* 图表序列用的中蓝，主色的浅饱和变体 */
 
   /* 提示条三件套：info 说明、warn 警告、danger 错误 */
-  --c-info-bg: #f0f6ff;
-  --c-info-line: #d5e5fb;
-  --c-info-ink: #2c4a6b;
-  --c-info-ink-soft: #5c7896;
-  --c-info-icon-bg: #dcebff;
-  --c-warn-bg: #fffbeb;
-  --c-warn-line: #fde68a;
-  --c-warn-ink: #92400e;
-  --c-danger-hover: #c81e22;
-  --c-danger-line: #f3d3d3;
+  --c-info-bg: #f4f8fe;
+  --c-info-line: #dbe6f8;
+  --c-info-ink: #1f3a63;
+  --c-info-ink-soft: #4d6386;
+  --c-info-icon-bg: #e3ecfc;
+  --c-warn-bg: #fffaeb;
+  --c-warn-line: #f8e3a3;
+  --c-warn-ink: #854d0e;
+  --c-danger-hover: #b42828;
+  --c-danger-line: #f4d1d1;
   --c-danger-ink: #8f2d2d;
 
   /* 深色面：代码块 / 日志 / 浮层通知 */
-  --c-code-bg: #12141c;
-  --c-code-ink: #d7dbe8;
-  --c-toast-bg: #1b1f2c;
-  --c-toast-ink: #f3f4f8;
-  --c-code-inline-ink: #33506e;
+  --c-code-bg: #111318;
+  --c-code-ink: #d9dde7;
+  --c-toast-bg: #111827;
+  --c-toast-ink: #f9fafb;
+  --c-code-inline-ink: #1f2937;
 
-  /* 登录页品牌左栏 */
-  --c-brand-bg: #e8f2ff;
-  --c-brand-ink: #12304f;
-  --c-brand-ink-deep: #0f2744;
-  --c-brand-ink-soft: #3d5a78;
+  /* 品牌块（侧栏 Logo / 助手头像）：主色上的一层轻渐变，白字 */
+  --c-brand-mark: linear-gradient(150deg, #4c88f3 0%, #2563d6 55%, #1b47a6 100%);
 
-  /* 圆角 / 阴影 */
+  /* 登录 / 初始化页品牌左栏：深蓝底 + 白字（深浅两档外观都用深底） */
+  --c-brand-bg: #0d1a33;
+  --c-brand-glow-a: rgba(80, 140, 255, 0.38);
+  --c-brand-glow-b: rgba(37, 99, 214, 0.5);
+  --c-brand-ink: #f5f8ff;
+  --c-brand-ink-deep: #ffffff;
+  --c-brand-ink-soft: rgba(226, 234, 252, 0.74);
+  --c-brand-line: rgba(255, 255, 255, 0.12);
+
+  /* 圆角 */
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
   /* 组件口径：顶层容器共用一套圆角 / 内边距 / 栅格间距 */
   --radius-card: var(--radius-lg);
+  --radius-panel: 12px;      /* 内嵌内容面板 */
   --space-card: 20px;
-  --space-card-head: 13px;
+  --space-card-head: 14px;
   --gap-grid: 16px;
-  --gap-stack: 18px;
+  --gap-stack: 20px;
 
-  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.03);
-  --shadow-md: 0 8px 24px rgba(16, 24, 40, 0.08), 0 2px 6px rgba(16, 24, 40, 0.04);
-  --shadow-lg: 0 24px 64px rgba(16, 24, 40, 0.18), 0 8px 24px rgba(16, 24, 40, 0.08);
-  --ring: 0 0 0 3px rgba(37, 99, 214, 0.2);
+  /* 阴影：面板里的卡片默认不投影，只有浮层（悬停卡片 / 下拉 / 弹窗）才用 */
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.07), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 8px 20px -6px rgba(16, 24, 40, 0.12), 0 2px 6px -2px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 24px 48px -12px rgba(16, 24, 40, 0.22), 0 8px 16px -8px rgba(16, 24, 40, 0.1);
+  --shadow-panel: 0 1px 2px rgba(16, 24, 40, 0.04), 0 0 0 1px rgba(16, 24, 40, 0.02);
+  --ring: 0 0 0 3px rgba(37, 99, 214, 0.18);
 
-  /* 尺寸 */
-  --sidebar-w: 240px;
-  --topbar-h: 54px;
+  /* 尺寸。--topbar-h 是「滚动区顶部被顶栏占掉的高度」：桌面端没有顶栏（0），
+     窄屏抽屉模式才出现一条 52px 的顶栏（见 02-layout.css 末尾）。
+     吸顶表头、Wiki 目录都按它定位。 */
+  --sidebar-w: 236px;
+  --topbar-h: 0px;
+  --panel-gap: 8px;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC",
@@ -124,7 +147,7 @@
 }
 
 /* 深色外观不在这里改：`12-theme.css` 用同一批变量名在 `[data-theme='dark']` 下覆盖取值，
-   组件样式因此一行都不用改。新增色值请在下面（浅色）与那里（深色）成对登记。 */
+   组件样式因此一行都不用改。新增色值请在上面（浅色）与那里（深色）成对登记。 */
 
 /* ---------------------------------------------------------------- 2 基础 */
 * { box-sizing: border-box; }
@@ -133,11 +156,11 @@ html, body, #root { height: 100%; }
 
 body {
   margin: 0;
-  background: var(--canvas-bg);
+  background: var(--c-bg);
   color: var(--c-text);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -150,9 +173,9 @@ h1, h2, h3, h4, h5 {
   line-height: 1.3;
   letter-spacing: -0.01em;
 }
-h1 { font-size: 22px; }
+h1 { font-size: 22px; letter-spacing: -0.02em; }
 h2 { font-size: 17px; }
-h3 { font-size: 14px; }
+h3 { font-size: 15px; }
 
 p { margin: 0 0 8px; }
 
@@ -161,7 +184,7 @@ a:hover { color: var(--c-primary-hover); text-decoration: underline; text-underl
 
 button { font-family: inherit; font-size: inherit; }
 
-::selection { background: rgba(59, 130, 246, 0.16); }
+::selection { background: rgba(37, 99, 214, 0.16); }
 
 :focus-visible {
   outline: 2px solid var(--c-primary);
@@ -192,13 +215,14 @@ code {
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--c-scroll-thumb-hover); background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
 
-/* 工具类 */
+/* 工具类。中文小字低于 12px 发虚，所以最小一档就是 12px。 */
 .muted { color: var(--c-text-muted); }
-.small { font-size: 12.5px; }
-.tiny { font-size: 11.5px; }
+.small { font-size: 13px; }
+.tiny { font-size: 12px; }
 .strong { font-weight: 600; color: var(--c-text); }
-.sub { color: var(--c-text-muted); font-size: 12.5px; }
+.sub { color: var(--c-text-muted); font-size: 13px; }
 .nowrap { white-space: nowrap; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .full { width: 100%; }
@@ -207,10 +231,9 @@ code {
 .row-wrap { flex-wrap: wrap; }
 .col { display: flex; flex-direction: column; }
 .inline { display: inline-flex; align-items: center; gap: 8px; }
-.divider { height: 1px; background: var(--c-hairline); margin: 14px 0; }
-.k { color: var(--c-text-muted); font-size: 11.5px; }
+.divider { height: 1px; background: var(--c-hairline); margin: 16px 0; }
+.k { color: var(--c-text-muted); font-size: 12px; }
 .danger { color: var(--c-danger); }
 
 /* 线性图标统一尺寸与基线：颜色一律跟随所在文本角色 */
 .icon { display: inline-block; flex: 0 0 auto; vertical-align: -2px; }
-

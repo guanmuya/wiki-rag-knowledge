@@ -23,13 +23,13 @@
   align-items: center;
   gap: 6px;
   color: var(--c-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
 }
 .usage-toolbar { display: flex; align-items: center; gap: 12px; }
-.usage-timezone { color: var(--c-text-muted); font-size: 12px; }
-.usage-refreshing { color: var(--c-text-muted); font-size: 12px; }
+.usage-timezone { color: var(--c-text-muted); font-size: 12.5px; }
+.usage-refreshing { color: var(--c-text-muted); font-size: 12.5px; }
 .usage-refresh-error {
   display: flex;
   align-items: center;
@@ -37,9 +37,10 @@
   margin: 0;
   padding: 9px 13px;
   border-radius: var(--radius);
+  border: 1px solid var(--c-danger-line);
   background: var(--c-danger-soft);
-  color: var(--c-danger);
-  font-size: 12px;
+  color: var(--c-danger-ink);
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -54,39 +55,39 @@
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
-.usage-metric { min-width: 0; display: flex; flex-direction: column; gap: 7px; padding: var(--space-card); }
+.usage-metric { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; }
 .usage-metric + .usage-metric { border-left: 1px solid var(--c-border); }
 .usage-metric-label {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  color: var(--c-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--c-text-muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 .usage-metric strong {
   color: var(--c-text);
-  font-size: 24px;
-  line-height: 1.2;
+  font-size: 26px;
+  line-height: 1.15;
   font-weight: 650;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.usage-metric small { color: var(--c-text-muted); font-size: 11.5px; line-height: 1.5; }
+.usage-metric small { color: var(--c-text-muted); font-size: 12px; line-height: 1.5; }
 .usage-metric-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.usage-metric-foot .btn-link { font-size: 11.5px; }
+.usage-metric-foot .btn-link { font-size: 12.5px; }
 .usage-metrics-alert {
   margin: 0;
-  padding: 9px 13px;
+  padding: 10px 14px;
   border-radius: var(--radius);
-  background: var(--c-warn-soft);
-  color: var(--c-warn);
-  font-size: 12px;
+  border: 1px solid var(--c-warn-line);
+  background: var(--c-warn-bg);
+  color: var(--c-warn-ink);
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -95,12 +96,11 @@
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-xs);
   padding: var(--space-card);
 }
 .usage-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.usage-panel-head h2 { font-size: 15px; }
-.usage-panel-head p { margin: 5px 0 0; font-size: 12px; color: var(--c-text-muted); }
+.usage-panel-head h2 { font-size: 16px; }
+.usage-panel-head p { margin: 5px 0 0; font-size: 13px; color: var(--c-text-muted); }
 .usage-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .usage-chart-head {
   display: flex;
@@ -110,9 +110,9 @@
   gap: 10px;
   margin-top: 16px;
 }
-.usage-legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--c-text-secondary); font-size: 11.5px; }
-.usage-legend span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-.usage-chart-hint { color: var(--c-text-muted); font-size: 11.5px; }
+.usage-legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--c-text-secondary); font-size: 12.5px; }
+.usage-legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.usage-chart-hint { color: var(--c-text-muted); font-size: 12.5px; }
 
 .usage-key { width: 8px; height: 8px; border-radius: 3px; display: inline-block; flex: 0 0 auto; }
 .usage-key.usage-chart-input { background: var(--usage-series-input); }
@@ -124,7 +124,7 @@
 .usage-chart-wrap { margin-top: 12px; overflow-x: auto; }
 .usage-chart { display: block; width: 100%; min-width: 620px; height: auto; }
 .usage-chart-grid { stroke: var(--c-hairline); stroke-width: 1; }
-.usage-chart-axis { fill: var(--c-text-muted); font-size: 10px; }
+.usage-chart-axis { fill: var(--c-text-muted); font-size: 11px; }
 .usage-chart-bar { transition: opacity 0.15s ease; }
 .usage-chart-point:hover .usage-chart-bar { opacity: 0.82; }
 .usage-chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -142,9 +142,9 @@ svg polyline.usage-chart-embed { fill: none; stroke: var(--usage-series-embed); 
 svg polyline.usage-chart-cost { fill: none; stroke: var(--usage-series-cost); }
 svg polyline.usage-chart-calls { fill: none; stroke: var(--usage-series-calls); }
 
-.usage-empty { display: grid; min-height: 200px; place-items: center; color: var(--c-text-muted); font-size: 12.5px; }
-.usage-range { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; color: var(--c-text-muted); font-size: 10.5px; }
-.usage-daily { margin-top: 14px; color: var(--c-text-secondary); font-size: 12px; }
+.usage-empty { display: grid; min-height: 200px; place-items: center; color: var(--c-text-muted); font-size: 13px; }
+.usage-range { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; color: var(--c-text-muted); font-size: 12px; }
+.usage-daily { margin-top: 14px; color: var(--c-text-secondary); font-size: 13px; }
 .usage-daily summary { width: fit-content; cursor: pointer; color: var(--c-primary); }
 .usage-daily-table { max-height: 340px; margin-top: 10px; }
 
@@ -156,7 +156,7 @@ svg polyline.usage-chart-calls { fill: none; stroke: var(--usage-series-calls); 
 .table.usage-numeric td:first-child { text-align: left; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- 口径说明 */
-.usage-notes { margin: 0; padding: 2px 2px 4px; color: var(--c-text-muted); font-size: 11.5px; line-height: 1.7; }
+.usage-notes { margin: 0; padding: 2px 2px 4px; color: var(--c-text-muted); font-size: 12.5px; line-height: 1.7; }
 .usage-notes p { margin: 0; }
 .usage-notes details { margin-top: 4px; }
 .usage-notes summary { cursor: pointer; color: var(--c-text-secondary); }

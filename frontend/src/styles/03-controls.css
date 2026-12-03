@@ -1,27 +1,30 @@
 ﻿/* 样式系统分片（体检清单 P2-6）：由 styles.css 按顺序 @import 进来。顺序即级联顺序，不要单独引入，也不要用构建工具重排。 */
 
-/* ---------------------------------------------------------------- 4 按钮 */
+/* ---------------------------------------------------------------- 4 按钮
+   三档：主按钮（实色）/ 默认（白底描边）/ 幽灵（无底）。高度 34 / 30 两档。 */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
+  height: 34px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--c-border-strong);
   background: var(--c-surface);
-  color: var(--c-text-secondary);
-  font-size: 13px;
-  font-weight: 550;
+  color: var(--c-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: var(--shadow-xs);
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease,
     box-shadow 0.15s ease, transform 0.05s ease;
 }
-.btn:hover { border-color: var(--c-border-hover); color: var(--c-text); background: var(--c-hover-soft); }
+.btn:hover { border-color: var(--c-border-hover); color: var(--c-text); background: var(--c-hover-soft); text-decoration: none; }
 .btn:active { transform: translateY(0.5px); }
-.btn:disabled, .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.btn:disabled, .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .btn:disabled:hover { border-color: var(--c-border-strong); background: var(--c-surface); }
 .btn-primary:disabled:hover { border-color: var(--c-primary); background: var(--c-primary); color: var(--c-on-accent); }
 .btn-danger:disabled:hover { border-color: var(--c-danger); background: var(--c-danger); color: var(--c-on-accent); }
@@ -30,7 +33,7 @@
   background: var(--c-primary);
   border-color: var(--c-primary);
   color: var(--c-on-accent);
-  box-shadow: 0 1px 2px rgba(59, 130, 246, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(16, 24, 40, 0.14);
 }
 .btn-primary:hover {
   background: var(--c-primary-hover);
@@ -40,15 +43,17 @@
 .btn-ghost {
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
   color: var(--c-text-secondary);
 }
 .btn-ghost:hover { background: var(--c-hover); border-color: transparent; color: var(--c-text); }
+.btn-ghost:disabled:hover { background: transparent; border-color: transparent; }
 
 .btn-danger {
   background: var(--c-danger);
   border-color: var(--c-danger);
   color: var(--c-on-accent);
-  box-shadow: 0 1px 2px rgba(207, 59, 59, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(16, 24, 40, 0.14);
 }
 .btn-danger:hover { background: var(--c-danger-hover); border-color: var(--c-danger-hover); color: var(--c-on-accent); }
 
@@ -58,21 +63,22 @@
   padding: 0;
   height: auto;
   color: var(--c-primary);
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 .btn-link:hover { color: var(--c-primary-hover); text-decoration: underline; text-underline-offset: 2px; }
 .btn-link.danger { color: var(--c-danger); }
+.btn-link:disabled { opacity: 0.5; cursor: not-allowed; text-decoration: none; }
 
-.btn-sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.btn-sm { height: 30px; padding: 0 11px; font-size: 13px; border-radius: var(--radius-sm); }
 
 .icon-btn {
   width: 30px;
   height: 30px;
   display: inline-grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--c-text-muted);
@@ -81,18 +87,19 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 .icon-btn:hover { background: var(--c-hover); color: var(--c-text); }
+.icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .actions { text-align: right; }
-.table-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.table-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 
 /* ---------------------------------------------------------------- 5 表单 */
-.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .field:last-child { margin-bottom: 0; }
 
 .field-label {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--c-text-secondary);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--c-text);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -101,15 +108,16 @@
 
 .input, .select, .textarea {
   width: 100%;
-  height: 38px;
+  height: 36px;
   padding: 0 12px;
   border: 1px solid var(--c-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--c-surface);
   color: var(--c-text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   outline: none;
+  box-shadow: var(--shadow-xs);
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 .textarea { height: auto; min-height: 92px; padding: 9px 12px; line-height: 1.6; resize: vertical; }
@@ -122,11 +130,12 @@
 .input:disabled, .select:disabled, .textarea:disabled {
   background: var(--c-surface-sunken);
   color: var(--c-text-muted);
+  box-shadow: none;
   cursor: not-allowed;
 }
 .select {
   appearance: none;
-  padding-right: 30px;
+  padding-right: 32px;
   cursor: pointer;
 }
 .select:disabled { cursor: not-allowed; }
@@ -147,7 +156,7 @@
 .select-wrap::after {
   content: "";
   position: absolute;
-  right: 10px;
+  right: 11px;
   width: 12px;
   height: 12px;
   background-color: var(--c-text-muted);
@@ -157,8 +166,8 @@
 }
 .select-wrap:hover::after { background-color: var(--c-text-secondary); }
 
-.field-hint { font-size: 11.5px; color: var(--c-text-muted); line-height: 1.5; }
-.field-error { font-size: 11.5px; color: var(--c-danger); }
+.field-hint { font-size: 12px; color: var(--c-text-muted); line-height: 1.55; }
+.field-error { font-size: 12px; color: var(--c-danger); }
 
 /* 复选框本体。选择器带元素名是有原因的：#35「UI 统一」曾把这个类打在包住文字的
    <label> 上，15px 的宽高把整行文字压成一列竖排；带上 input 之后，这类误用直接失效。 */
@@ -231,20 +240,33 @@ input.checkbox {
   background: var(--c-surface-sunken);
   overflow: hidden;
 }
-.pwd-meter-fill { height: 100%; border-radius: 999px; transition: width 0.2s ease, background 0.2s ease; }
-.pwd-meter-text { font-size: 11.5px; color: var(--c-text-muted); white-space: nowrap; }
+.pwd-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--c-border-hover);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+/* 强度档位的颜色此前没人定义，填充条一直是透明的（看不见）——这里补上 */
+.pwd-meter-fill.level-1 { background: var(--c-danger); }
+.pwd-meter-fill.level-2 { background: var(--c-warn); }
+.pwd-meter-fill.level-3 { background: var(--c-primary); }
+.pwd-meter-fill.level-4 { background: var(--c-success); }
+.pwd-meter-text { font-size: 12px; color: var(--c-text-muted); white-space: nowrap; }
 
-/* ---------------------------------------------------------------- 6 徽标 */
+/* ---------------------------------------------------------------- 6 徽标
+   底色 + 同色系文字；状态类（成功 / 警告 / 失败 / 部分可用）前面多一个状态点，
+   不靠颜色也能一眼看出「这是一个状态」。 */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 20px;
+  gap: 5px;
+  height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1;
   background: var(--c-hover);
   color: var(--c-neutral-ink);
   border: 1px solid transparent;
@@ -256,6 +278,19 @@ input.checkbox {
 .badge-partial { background: var(--c-partial-soft); color: var(--c-partial); }
 .badge-info { background: var(--c-info-soft); color: var(--c-info); }
 .badge-muted { background: var(--c-hover); color: var(--c-neutral-ink); }
+.badge-success::before,
+.badge-warn::before,
+.badge-danger::before,
+.badge-partial::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* 自带状态指示（转圈 / 圆点）的徽标不再叠一个状态点 */
+.badge:has(.spinner, .dot)::before { display: none; }
 
 .dot {
   width: 6px;
@@ -270,13 +305,13 @@ input.checkbox {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 24px;
+  height: 26px;
   padding: 0 10px;
   border-radius: 999px;
   border: 1px solid var(--c-border);
   background: var(--c-surface);
   color: var(--c-text-secondary);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -284,12 +319,12 @@ input.checkbox {
 .chip:hover { border-color: var(--c-border-hover); background: var(--c-hover-soft); color: var(--c-text); }
 
 .lv {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--c-text-muted);
   background: var(--c-surface-sunken);
   border-radius: 999px;
   padding: 0 6px;
-  line-height: 16px;
+  line-height: 17px;
   font-weight: 500;
 }
 

@@ -58,6 +58,11 @@ CSS 里刻意**不写** `@media (prefers-color-scheme: dark)` 兜底：`:root` �
 | 输入框 / 下拉 / 多行框 | 与卡片同色（都白） | 抬高一档 `#1b202a` | 深色下同色会糊成一块，「这里能输入」看不出来 |
 | 遮罩、`::selection`、悬停白、证据引用、`kb-pick .lv`、spinner 环、品牌投影、Toast 描边、单价面板 `brightness()` | 各种 `rgba(255,255,255,…)` 与 `brightness(.97)` | 换成低透明白 / 更黑的投影 / `brightness(1.18)` | 都是「在白底上再提亮」的写法，深色下要么刺眼要么完全没反应 |
 
+> **2026-12 界面重做后的变化**（[`UI_REDESIGN.md`](UI_REDESIGN.md)）：顶栏改为实色底、桌面端隐藏，
+> `.topbar` 那条覆盖已删除；证据引用、会话操作按钮的悬停改用令牌，对应覆盖也已删除；
+> 分段控件选中块浅色下同样取 `--c-surface-raised`（浅色为白），深色只补一圈细亮边；
+> 侧栏选中项与品牌块改由 `--c-nav-active`、`--c-brand-mark` 两个令牌表达。其余各行仍然成立。
+
 **下拉框箭头不在上表里**，这是刻意留下的：控件任务（#39）把箭头从「写死颜色的 data-URI」改成了
 `<span class="select-wrap">` + `.select-wrap::after`，形状用 `mask`、颜色用
 `background-color: var(--c-text-muted)`。也就是说箭头颜色**本来就是令牌驱动**的，深色下自动变成
@@ -100,7 +105,8 @@ CSS 里刻意**不写** `@media (prefers-color-scheme: dark)` 兜底：`:root` �
    打包版用 `file://` 打开也能命中。
 2. **窗口第一帧**：`frontend/electron/main.cjs` 在 `new BrowserWindow` 之前，
    用 `electron/theme-prefs.cjs` 读上次落盘的档位、按 `nativeTheme.shouldUseDarkColors` 算窗口底色，
-   浅色仍是改动前的 `#f5f7fa`，深色是 `#0f1116`。窗口底色晚一步就是深色下先闪一帧白。
+   浅色是 `#f3f4f6`（2026-12 界面重做后等于浅色窗口外框色 `--c-bg`，此前是 `#f5f7fa`，见
+   [`UI_REDESIGN.md`](UI_REDESIGN.md)），深色是 `#0f1116`。窗口底色晚一步就是深色下先闪一帧白。
 3. **原生控件**：`nativeTheme.themeSource = 档位`，好处是「浅色档」在深色系统下也不会让原生菜单/弹窗变深。
 
 渲染进程切换档位时调新增的 `wrkDesktop.setThemeMode(mode)`（preload → `wrk:theme-set`），
