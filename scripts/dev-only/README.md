@@ -19,7 +19,7 @@
 
 | 脚本 | 做什么 | 状态 |
 | --- | --- | --- |
-| `capture-ui.mjs` | 拍当前版本界面图 → `docs/screenshots/current/`（15 张，见该目录 README） | 可用（2026-11-11 实跑通过） |
+| `capture-ui.mjs` | 拍当前版本界面图 → `docs/screenshots/current/`（15 张；`16-setup` 需另起空数据目录的实例单独拍，见该目录 README） | 可用（2026-12-03 v1.0.27 实跑通过，浅色 / 深色各 15 张、0 个运行时错误） |
 | `diag/lock_probe.py` | 写锁探针：**只读复制**一份库到 `.tmp-diag/`，排任务并盯 `database is locked`，可 dump 持锁线程栈 | 可用 |
 | `verify/no-orphan.ps1` | 排查「退出应用后还有 `wrk-backend.exe` 在跑」：按进程树、命令行、端口逐项核对 | 可用（需打包产物） |
 | `verify/freeze_check.py` | 打包后的后端 exe 是否还会「任务处理中整机卡死」的回归检查 | 可用（需 `frontend/build/backend/wrk-backend.exe`） |

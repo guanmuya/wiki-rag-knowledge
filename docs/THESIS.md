@@ -601,9 +601,9 @@ min / P50 / P95 / max / 均值 / 标准差由采集器写入 `docs/results/summa
 
 ## 9. 配图清单（界面实测）
 
-所有图为 **v1.0.17 离线配置下的实拍**（1440×900、演示数据、无头 Chromium），
+所有图为 **v1.0.27 离线配置下的实拍**（2026-12-03 界面重做后重拍；1440×900、演示数据、无头 Chromium），
 拍摄口径、复现命令与逐图说明见 [`docs/screenshots/README.md`](screenshots/README.md)；
-`docs/screenshots/current/` 下共 15 张，本节只挑论文直接要用的几张。
+`docs/screenshots/current/` 下共 16 张，本节只挑论文直接要用的几张。
 
 **图 3-1 检索调试页：两层融合与外层路由的可视化**（对应 §3.4）。一屏给出候选数、入选数、
 返回证据数、平均覆盖率、RRF k，以及「哪个库走了 Wiki 章节、哪个库走了基础分块、是否回退」。
@@ -626,7 +626,7 @@ min / P50 / P95 / max / 均值 / 标准差由采集器写入 `docs/results/summa
 
 其余可用图（按章节取用即可）：`01-login`、`02-kb-list`、`03-kb-documents`、
 `04-kb-wiki`、`06-kb-settings`、`07-chat-empty`、`10-tasks`、`11-users`、
-`12-models`、`14-about`、`15-agent`（均为 `screenshots/current/` 下的 PNG）。
+`12-models`、`14-about`、`15-agent`、`16-setup`（均为 `screenshots/current/` 下的 PNG）。
 
 > 图注纪律：图里出现的数字（如某次检索的候选数、覆盖率）是**拍摄时的一次读数**，
 > 正文若要当结果引用，必须换成 `docs/results/` 里可追溯的那一行。

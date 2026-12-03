@@ -6,7 +6,8 @@
 
 ## 一、改前的问题
 
-对着 `docs/screenshots/current/` 的 16 张图逐页看，难看的原因集中在五处：
+对着改前的 16 张界面图（现存于 [`screenshots/issue-85/after-v1.0.24/`](screenshots/issue-85/after-v1.0.24/)，
+v1.0.24 到 v1.0.26 界面未变）逐页看，难看的原因集中在五处：
 
 1. **点阵画布**：整站铺 22px 点阵，卡片之间、卡片四周全是点，像设计工具的画布，不像办公软件。
 2. **框里套框**：知识库详情页依次是页头卡片、虚线上传区、文档卡片（里面的表格再自带一圈描边）、
@@ -88,4 +89,6 @@
 | `verify-chat-composer-dock.mjs --label=after` | 输入框上下都停靠、无页面错误（脚本的接口模拟仍未覆盖 `GET /api/chat/models`，与本次改动无关，见 `UI_UNIFICATION.md` §六） |
 | 人工核对 | 独立演示实例（`seed_demo.py` 数据、离线模型）上逐页截图：1440×900 浅色 16 张、深色 8 张，另有 900px（侧栏抽屉）与 390px 窄屏；0 个前端运行时错误 |
 
-`docs/screenshots/current/` 里的界面图仍是改前的样子，按 [`screenshots/README.md`](screenshots/README.md) 的口径随下次发版重拍覆盖。
+界面图已于 2026-12-03 按 v1.0.27 整套重拍：浅色 16 张在 [`screenshots/current/`](screenshots/current/)，
+深色 6 张在 [`screenshots/theme/`](screenshots/theme/)，口径见 [`screenshots/README.md`](screenshots/README.md)。
+改前改后可以同名对照：改前在 [`screenshots/issue-85/after-v1.0.24/`](screenshots/issue-85/after-v1.0.24/)，改后在 `current/`。

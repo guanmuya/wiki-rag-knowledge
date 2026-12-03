@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const readme = new URL('./README.md', import.meta.url)
-const before = '../current/before-v1.0.24/16-setup.png'
-const after = '../current/16-setup.png'
+// 2026-12-03 起这组对比图从 docs/screenshots/current/ 原样移到本目录（current/ 换成了 v1.0.27 新界面）
+const before = 'before-v1.0.24/16-setup.png'
+const after = 'after-v1.0.24/16-setup.png'
 
 test('初始化页的验收表按改前、改后顺序链接两张 1440×900 PNG', () => {
   const row = readFileSync(readme, 'utf8').split(/\r?\n/).find((line) => line.startsWith('| /setup |'))
