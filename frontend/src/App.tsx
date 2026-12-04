@@ -16,6 +16,7 @@ import UsagePage from './pages/UsagePage'
 import TasksPage from './pages/TasksPage'
 import SearchPage from './pages/SearchPage'
 import AboutPage from './pages/AboutPage'
+import ShowcasePage from './pages/ShowcasePage'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -44,12 +45,18 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   useEffect(() => {
     const handler = () => navigate('/login', { replace: true })
     window.addEventListener(UNAUTHORIZED_EVENT, handler)
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, handler)
   }, [navigate])
+
+  // 设计展示是独立、可离线浏览的静态页面，不依赖后端探活与登录状态。
+  if (location.pathname === '/showcase') {
+    return <ShowcasePage />
+  }
 
   return (
     <BackendGate>
