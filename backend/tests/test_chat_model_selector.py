@@ -332,6 +332,20 @@ def invalid_embedding(db_session):
     db_session.commit()
 
 
+def test_invalid_url_is_rejected_before_http_client(monkeypatch):
+    """非法供应商地址应在建 HTTP 客户端前失败，避免每次都等超时。"""
+    def fail_if_client_created():
+        raise AssertionError("非法 URL 不应创建 HTTP 客户端")
+
+    monkeypatch.setattr(llm, "_client", fail_if_client_created)
+    with pytest.raises(llm.ModelUnavailable, match="供应商接口地址不合法"):
+        llm._post(
+            "https://test:secret@private.example:invalid/v1",
+            {"model": "embed"},
+            models.Provider(base_url="", api_key_enc="", enabled=True),
+        )
+
+
 @pytest.mark.parametrize("endpoint", ["ask", "ask/stream", "preview"])
 def test_embedding_error_does_not_expose_provider_credentials(
         app_client, admin_headers, model_set, invalid_embedding, endpoint, monkeypatch):

@@ -99,6 +99,51 @@ def test_retrieve_respects_per_kb_limit(db_session, sample_text):
     assert all(ev.source_type == "chunk" for ev in evidence)
 
 
+def test_chunk_keyword_query_uses_single_scan(db_session, monkeypatch):
+    """关键词字段与标题应来自同一轮分块扫描，避免大库重复读全表。"""
+    kb = _make_kb(db_session, "单次扫描库", "basic")
+    document = models.Document(kb_id=kb.id, filename="a.md", suffix=".md", status="ready")
+    db_session.add(document)
+    db_session.commit()
+    version = models.DocumentVersion(
+        doc_id=document.id, version_no=1, storage_path="/tmp/scan", status="success")
+    db_session.add(version)
+    db_session.commit()
+    db_session.add(models.Chunk(
+        kb_id=kb.id, doc_id=document.id, doc_version_id=version.id, ordinal=0,
+        text="差旅报销标准：住宿上限 600 元。", keywords="差旅 报销 住宿",
+        heading="差旅制度", chunk_hash="single-scan",
+    ))
+    db_session.commit()
+
+    execute = db_session.execute
+    select_calls = []
+
+    def tracked_execute(statement, *args, **kwargs):
+        text = str(statement)
+        if "FROM chunks" in text and "WHERE chunks.kb_id" in text:
+            select_calls.append(text)
+        return execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "execute", tracked_execute)
+    evidence, _ = retrieval.search_chunks(
+        db_session, kb, "差旅报销标准", top_n=3, qvec=None)
+
+    assert evidence
+    assert len(select_calls) == 1, f"关键词检索应只扫描一次 chunks 表，实际 {len(select_calls)} 次"
+
+
+def test_keyword_rank_df_includes_keyword_field_matches():
+    """DF 必须同时看关键词字段与正文，否则标题词会被误判为常见词。"""
+    rows = [
+        (1, "唯一词", "普通正文"),
+        (2, "", "另一篇普通正文"),
+    ]
+    ranked = retrieval.keyword_rank(rows, "唯一词", limit=2)
+    assert ranked
+    assert ranked[0][0] == 1
+
+
 def test_retrieve_wiki_fallback_to_chunk(db_session):
     """Wiki 模式但页面未生成 → 回退分块并标记 fallback。"""
     kb = _make_kb(db_session, "Wiki未就绪库", "wiki")

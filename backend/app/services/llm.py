@@ -67,6 +67,14 @@ def _client() -> httpx.Client:
     return httpx.Client(**kwargs)
 
 
+def _validate_url(url: str) -> None:
+    """先做纯 URL 解析，避免非法地址进入 HTTP 客户端后走一轮网络超时。"""
+    try:
+        httpx.URL(url)
+    except httpx.InvalidURL as exc:
+        raise ModelUnavailable(f"供应商接口地址不合法：{url}（{exc}）") from exc
+
+
 # ------------------------------------------------------------------ 解析配置
 def resolve_model(db: Session, purpose: str) -> tuple[models.ModelConfig, models.Provider] | None:
     """按用途取默认模型。
@@ -138,6 +146,7 @@ def _headers(provider: models.Provider, protocol: str | None = None) -> dict[str
 
 def _post(url: str, payload: dict, provider: models.Provider,
           protocol: str | None = None) -> dict:
+    _validate_url(url)
     try:
         with _client() as client:
             resp = client.post(url, headers=_headers(provider, protocol), json=payload)
@@ -156,6 +165,7 @@ def _post(url: str, payload: dict, provider: models.Provider,
 
 def _get(url: str, provider: models.Provider, protocol: str | None = None) -> dict:
     """GET 探活/列表。与 `_post` 同样的中文错误语义。"""
+    _validate_url(url)
     try:
         with _client() as client:
             resp = client.get(url, headers=_headers(provider, protocol))

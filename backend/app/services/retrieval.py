@@ -89,9 +89,12 @@ def keyword_rank(rows: Iterable[tuple[int, str, str]], query: str, *,
 
     n_docs = len(corpus)
     avg_len = sum(len(t) for _, _, t in corpus) / n_docs or 1.0
-    df: dict[str, int] = {}
-    for term in terms:
-        df[term] = sum(1 for _, _, t in corpus if term in t)
+    df: dict[str, int] = {term: 0 for term in terms}
+    for _, kw, text in corpus:
+        haystack = f"{kw}\n{text}"
+        for term in terms:
+            if term in haystack:
+                df[term] += 1
     idf = {
         term: math.log(1 + (n_docs - df[term] + 0.5) / (df[term] + 0.5))
         for term in terms
@@ -399,18 +402,12 @@ class KbRoute:
 
 
 # ------------------------------------------------------------------ 单库检索
-def _chunk_rows(db: Session, kb_id: int) -> list[tuple[int, str, str]]:
+def _chunk_rows(db: Session, kb_id: int) -> list[tuple[int, str, str, str]]:
     rows = db.execute(
-        select(models.Chunk.id, models.Chunk.keywords, models.Chunk.text).where(models.Chunk.kb_id == kb_id)
+        select(models.Chunk.id, models.Chunk.keywords, models.Chunk.text,
+               models.Chunk.heading).where(models.Chunk.kb_id == kb_id)
     ).all()
-    return [(r[0], r[1] or "", r[2] or "") for r in rows]
-
-
-def _chunk_headings(db: Session, kb_id: int) -> dict[int, str]:
-    rows = db.execute(
-        select(models.Chunk.id, models.Chunk.heading).where(models.Chunk.kb_id == kb_id)
-    ).all()
-    return {r[0]: r[1] or "" for r in rows}
+    return [(r[0], r[1] or "", r[2] or "", r[3] or "") for r in rows]
 
 
 def search_chunks(db: Session, kb: models.KnowledgeBase, query: str, *,
@@ -419,7 +416,9 @@ def search_chunks(db: Session, kb: models.KnowledgeBase, query: str, *,
     if not rows:
         return [], {"keyword_hits": 0, "vector_hits": 0}
 
-    kw = keyword_rank(rows, query, limit=top_n * 3, headings=_chunk_headings(db, kb.id))
+    keyword_rows = [(rid, keywords, text) for rid, keywords, text, _ in rows]
+    headings = {rid: heading for rid, _, _, heading in rows}
+    kw = keyword_rank(keyword_rows, query, limit=top_n * 3, headings=headings)
     kw_ids = [rid for rid, _ in kw]
 
     vec_ids: list[int] = []
