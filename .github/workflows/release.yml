@@ -176,21 +176,30 @@ jobs:
           version: 9
           run_install: false
 
-      - name: 安装前端依赖并构建
+      - name: 安装前端依赖
         working-directory: frontend
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm build:web
+        run: pnpm install --frozen-lockfile
 
-      - name: 打包
-        env:
-          RELEASE_VERSION: ${{ needs.release_check.outputs.version }}
-        run: .\.venv\Scripts\python.exe .github/scripts/release_ci.py build
+      - name: 检查 NSIS 模板路径长度
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          $nsisPath = node -p "require('module').createRequire(require.resolve('electron-builder/package.json')).resolve('app-builder-lib/templates/nsis/include/allowOnlyOneInstallerInstance.nsh')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "NSIS template path length: $($nsisPath.Length)"
+          if ($nsisPath.Length -ge 260) { throw 'NSIS template path exceeds the Windows build tool limit' }
+
+      - name: 构建安装包和更新文件
+        working-directory: frontend
+        run: node scripts/build.mjs
 
       - name: 验证安装包
         run: .\.venv\Scripts\python.exe .github/scripts/release_publish.py verify-assets
+
+      - name: 实际安装并检查应用
+        run: node frontend/scripts/smoke-release.mjs
 
       - name: 上传发布文件
         uses: actions/upload-artifact@v4
