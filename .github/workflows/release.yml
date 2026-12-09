@@ -1,4 +1,4 @@
-name: Release
+﻿name: Release
 
 # AI-Loop expects .github/workflows/release.yml on the default branch.
 # The full release pipeline already lives in ci.yml; delegate to it so tag
@@ -14,7 +14,8 @@ on:
         required: false
         type: string
 
-permissions: contents: read
+permissions:
+  contents: read
 
 jobs:
   release:
