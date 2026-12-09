@@ -1,0 +1,25 @@
+name: Release
+
+# AI-Loop expects .github/workflows/release.yml on the default branch.
+# The full release pipeline already lives in ci.yml; delegate to it so tag
+# pushes and manual dispatch reuse the same checks, packaging and publish.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (without the v prefix)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Run existing release pipeline
+    uses: ./.github/workflows/ci.yml
+    with: {}
+    secrets: inherit
