@@ -1,8 +1,8 @@
 ﻿name: Release
 
 # AI-Loop expects .github/workflows/release.yml on the default branch.
-# The full release pipeline already lives in ci.yml; delegate to it so tag
-# pushes and manual dispatch reuse the same checks, packaging and publish.
+# GitHub Actions cannot call a non-reusable workflow, so mirror the release
+# jobs from ci.yml here. Tag pushes and manual dispatch share the same checks.
 
 on:
   push:
@@ -15,10 +15,217 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: wiki-rag-production-release
+  cancel-in-progress: false
 
 jobs:
-  release:
-    name: Run existing release pipeline
-    uses: ./.github/workflows/ci.yml
-    secrets: inherit
+  ci:
+    name: 后端测试 + 前端类型检查、构建与自动化测试
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+            backend/constraints.txt
+
+      - name: 安装后端依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements-dev.txt -c backend/constraints.txt
+
+      - name: 全量后端测试
+        shell: pwsh
+        run: |
+          python -m pytest backend/tests -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 安装 pnpm 9
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: 安装前端依赖
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: pnpm install --frozen-lockfile
+
+      - name: 前后端契约一致性
+        working-directory: frontend
+        run: pnpm check:contract
+
+      - name: 前端类型检查
+        working-directory: frontend
+        run: pnpm typecheck
+
+      - name: 前端 Web 构建
+        working-directory: frontend
+        run: pnpm build:web
+
+      - name: 安装浏览器
+        working-directory: frontend
+        run: pnpm exec playwright install chromium
+
+      - name: 前端自动化测试
+        working-directory: frontend
+        run: pnpm test
+
+      - name: 安装发布校验依赖
+        run: python -m pip install -r backend/requirements-release.txt -c backend/constraints.txt
+
+      - name: 测试发布校验逻辑
+        run: python -m unittest discover -s .github/scripts/tests -p "test_*.py" -v
+
+      - name: 测试安装包冒烟检查逻辑
+        run: node --test frontend/tests/smoke-release.test.mjs
+
+  release_check:
+    name: 核对发布版本
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: 安装发布校验依赖
+        run: python -m pip install -r backend/requirements-release.txt -c backend/constraints.txt
+
+      - name: 计算版本
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            python .github/scripts/release_publish.py preview
+          else
+            python .github/scripts/release_publish.py preflight
+          fi
+
+  package:
+    name: 构建并验证 Windows 安装包
+    needs: release_check
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
+      RELEASE_VERSION: ${{ needs.release_check.outputs.version }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: 创建虚拟环境
+        run: python -m venv .venv
+
+      - name: 安装打包依赖
+        run: .\.venv\Scripts\python.exe -m pip install -r backend/requirements-build.txt -r backend/requirements-release.txt -c backend/constraints.txt
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: 安装 pnpm 9
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+
+      - name: 安装前端依赖并构建
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build:web
+
+      - name: 打包
+        env:
+          RELEASE_VERSION: ${{ needs.release_check.outputs.version }}
+        run: .\.venv\Scripts\python.exe .github/scripts/release_ci.py build
+
+      - name: 验证安装包
+        run: .\.venv\Scripts\python.exe .github/scripts/release_publish.py verify-assets
+
+      - name: 上传发布文件
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.run_id }}
+          path: frontend/release/updates/
+          if-no-files-found: error
+
+  publish:
+    name: 正式发布
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: 安装发布依赖
+        run: python -m pip install -r backend/requirements-release.txt -c backend/constraints.txt
+
+      - name: 下载发布文件
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.run_id }}
+          path: release-assets
+
+      - name: 上传并发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/scripts/release_publish.py publish --assets-dir release-assets
