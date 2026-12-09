@@ -163,18 +163,18 @@ jobs:
       - name: 安装打包依赖
         run: .\.venv\Scripts\python.exe -m pip install -r backend/requirements-build.txt -r backend/requirements-release.txt -c backend/constraints.txt
 
+      - name: 安装 pnpm 9
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+
       - name: 安装 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: 安装 pnpm 9
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
-          run_install: false
 
       - name: 安装前端依赖
         working-directory: frontend
