@@ -375,6 +375,10 @@ class Provider(Base):
     # 而 SQLite 不接受「非空且无默认值」的新列。这里只设 Python 侧 default，
     # 与表内其它列保持一致；补列 DDL 会据此生成 DEFAULT 'openai'。
     protocol: Mapped[str] = mapped_column(String(32), default=DEFAULT_PROTOCOL)
+    catalog_status: Mapped[str] = mapped_column(String(16), default="unknown")
+    catalog_error: Mapped[str] = mapped_column(Text, default="")
+    catalog_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    available_model_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
 
     models: Mapped[list["ModelConfig"]] = relationship(back_populates="provider", cascade="all, delete-orphan")
@@ -395,9 +399,26 @@ class ModelConfig(Base):
     last_test_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     last_test_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     last_test_message: Mapped[str] = mapped_column(Text, default="")
+    availability_status: Mapped[str] = mapped_column(String(16), default="unknown")
+    availability_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    availability_reason: Mapped[str] = mapped_column(Text, default="")
+    missing_cycles: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
 
     provider: Mapped[Provider] = relationship(back_populates="models")
+
+
+class ProviderModelCatalog(Base):
+    """供应商 API 当前目录快照。按供应商整体重建，不建唯一索引以兼容老库。"""
+
+    __tablename__ = "provider_model_catalog"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider_id: Mapped[int] = mapped_column(
+        ForeignKey("providers.id", ondelete="CASCADE"), index=True)
+    model: Mapped[str] = mapped_column(String(128))
+    label: Mapped[str] = mapped_column(String(128), default="")
+    purpose_hint: Mapped[str] = mapped_column(String(16), default="llm")
+    checked_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class ModelPrice(Base):

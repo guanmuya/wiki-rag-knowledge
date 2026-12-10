@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas, security, serializers
 from ..db import get_db
 from ..deps import audit, require_admin
-from ..services import llm, pricing
+from ..services import llm, model_catalog, model_defaults, pricing
 
 router = APIRouter(tags=["settings"])
 
@@ -85,6 +85,17 @@ def discover_provider_models(pid: int, db: Session = Depends(get_db),
     return result
 
 
+@router.get("/settings/providers/{pid}/catalog")
+def provider_catalog(pid: int, db: Session = Depends(get_db),
+                     admin: models.User = Depends(require_admin)):
+    """返回最近一次可信 API 探测的目录快照及本地导入状态。"""
+    provider = db.get(models.Provider, pid)
+    if not provider:
+        raise HTTPException(status_code=404, detail="供应商不存在")
+    items = model_catalog.catalog_items(db, pid)
+    return {"provider_id": pid, "source": "api", "items": items, "total": len(items)}
+
+
 @router.post("/settings/providers/{pid}/models/import")
 def import_provider_models(pid: int, body: schemas.ModelImportIn,
                            db: Session = Depends(get_db),
@@ -128,7 +139,28 @@ def delete_provider(pid: int, db: Session = Depends(get_db),
 def list_models(db: Session = Depends(get_db), admin: models.User = Depends(require_admin)):
     rows = db.execute(select(models.ModelConfig).order_by(
         models.ModelConfig.purpose, models.ModelConfig.id)).scalars().all()
-    return {"items": [serializers.model_out(db, m) for m in rows], "total": len(rows)}
+    items = [serializers.model_out(db, m) for m in rows]
+    counts = {
+        "total": len(items),
+        "available": sum(1 for item in items
+                         if item["availability_status"] == "available"),
+        "missing": sum(1 for item in items
+                       if item["availability_status"] == "missing"),
+        "available_model_count": sum(1 for item in items
+                                     if item["availability_status"] == "available"),
+    }
+    for purpose in models.ModelPurpose:
+        purpose_items = [item for item in items if item["purpose"] == purpose.value]
+        counts[purpose.value] = len(purpose_items)
+        counts[f"{purpose.value}_available"] = sum(
+            1 for item in purpose_items if item["availability_status"] == "available")
+    return {
+        "items": items, "total": len(items), "counts": counts,
+        "summary": (
+            f"共 {len(items)} 个模型，当前可用 {counts['available']} 个，"
+            f"缺失 {counts['missing']} 个"
+        ),
+    }
 
 
 @router.post("/settings/models", status_code=201)
@@ -211,15 +243,7 @@ def test_model(mid: int, db: Session = Depends(get_db),
 
 
 def _clear_default(db: Session, purpose: str, keep_id: int | None = None) -> None:
-    rows = db.execute(
-        select(models.ModelConfig).where(
-            models.ModelConfig.purpose == purpose, models.ModelConfig.is_default.is_(True))
-    ).scalars().all()
-    for r in rows:
-        if keep_id and r.id == keep_id:
-            continue
-        r.is_default = False
-        db.add(r)
+    model_defaults.clear_default(db, purpose, keep_id=keep_id)
 
 
 def _has_any_index(db: Session) -> bool:

@@ -274,12 +274,18 @@ def model_out(db: Session, m: models.ModelConfig, *, reveal_key: bool = False) -
         "embed_dim": m.embed_dim, "embed_signature": m.embed_signature,
         "last_test_ok": m.last_test_ok, "last_test_at": iso(m.last_test_at),
         "last_test_message": m.last_test_message,
+        "availability_status": m.availability_status or "unknown",
+        "availability_checked_at": iso(m.availability_checked_at),
+        "availability_reason": m.availability_reason or "",
+        "missing_cycles": m.missing_cycles or 0,
     }
 
 
 def provider_out(p: models.Provider) -> dict:
     from . import security
     protocol = getattr(p, "protocol", "") or models.DEFAULT_PROTOCOL
+    status = p.catalog_status or "unknown"
+    count = p.available_model_count or 0
     return {
         "id": p.id, "name": p.name, "base_url": p.base_url,
         "api_key_masked": security.mask_secret(p.api_key_enc),
@@ -288,6 +294,14 @@ def provider_out(p: models.Provider) -> dict:
         # protocol_label 给界面直接用，避免前后端各维护一份中文文案。
         "protocol": protocol,
         "protocol_label": PROTOCOL_LABEL.get(protocol, protocol),
+        "catalog_status": p.catalog_status or "unknown",
+        "catalog_error": p.catalog_error or "",
+        "catalog_checked_at": iso(p.catalog_checked_at),
+        "available_model_count": p.available_model_count or 0,
+        "availability_count": count,
+        "status": status,
+        "source": "api" if status == "available" else "",
+        "last_probe_at": iso(p.catalog_checked_at),
         "created_at": iso(p.created_at),
     }
 
