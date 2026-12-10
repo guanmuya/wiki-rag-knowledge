@@ -21,7 +21,7 @@ threadpool.install()
 from .routers import (  # noqa: E402
     agent as agent_router, auth, chat, diagnostics, kbs, settings, setup, usage, wiki,
 )
-from .services import warmup, watchdog, worker  # noqa: E402
+from .services import model_catalog, warmup, watchdog, worker  # noqa: E402
 from .services.agent import runtime as agent_runtime  # noqa: E402
 
 logging.basicConfig(
@@ -124,9 +124,11 @@ async def lifespan(app: FastAPI):
         # （打包版首次加载要拿 Windows loader lock，杀软扫描时能到几十秒）。
         warmup.start()
         worker.start()
+        model_catalog.start()
         log.info("%s v%s 启动完成", APP_NAME, VERSION)
         yield
     finally:
+        model_catalog.stop()
         worker.stop()
         watchdog.stop()
 

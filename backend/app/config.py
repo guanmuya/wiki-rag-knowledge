@@ -130,3 +130,10 @@ for _d in (AGENT_PLUGIN_DIR, AGENT_WORKSPACE_DIR):
 HTTP_TRUST_ENV = os.getenv("WRK_HTTP_TRUST_ENV", "0") == "1"
 HTTP_PROXY = os.getenv("WRK_HTTP_PROXY", "")     # 需要代理时显式配置，如 http://proxy.corp:8080
 HTTP_TIMEOUT_READ = float(os.getenv("WRK_HTTP_TIMEOUT_READ", "120"))
+
+# 供应商模型目录自动同步。后台 daemon 线程，异常只影响单个供应商。
+MODEL_CATALOG_SYNC_ENABLED = os.getenv("WRK_MODEL_CATALOG_SYNC_ENABLED", "1") == "1"
+MODEL_CATALOG_SYNC_INTERVAL = max(
+    60.0, float(os.getenv("WRK_MODEL_CATALOG_SYNC_INTERVAL", "3600")))
+MODEL_CATALOG_MISSING_DELETE_CYCLES = max(
+    1, int(os.getenv("WRK_MODEL_CATALOG_MISSING_DELETE_CYCLES", "3")))
