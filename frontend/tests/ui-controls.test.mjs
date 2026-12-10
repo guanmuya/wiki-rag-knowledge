@@ -17,13 +17,24 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  hasBackendSource,
+  resolveBackendRoot,
+  SIBLING_BACKEND_ENV,
+} from '../scripts/contract-backend-root.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const SRC = join(ROOT, 'src')
 const UI = join(SRC, 'components', 'ui.tsx')
 const CONTROLS_CSS = join(SRC, 'styles', '03-controls.css')
+const SETTINGS_CSS = join(SRC, 'styles', '08-settings-responsive.css')
 const BREAKDOWN = join(SRC, 'pages', 'usage', 'UsageBreakdown.tsx')
+const AVAILABILITY = join(SRC, 'pages', 'models', 'availability.ts')
+const CONTRACT_ROOT = join(ROOT, 'scripts', 'contract-backend-root.mjs')
+const MODELS_PAGE = join(SRC, 'pages', 'ModelsPage.tsx')
+const MODEL_GROUPS = join(SRC, 'pages', 'models', 'ModelGroups.tsx')
+const PROVIDER_TABLE = join(SRC, 'pages', 'models', 'ProviderTable.tsx')
 
 const source = (file) => readFileSync(file, 'utf8')
 const label = (file) => relative(ROOT, file).replace(/\\/g, '/')
@@ -96,5 +107,73 @@ describe('表单控件口径', () => {
       !text.includes('同一个核心的多次执行合成一行'),
       '用户点名删掉的那句灰字说明不该再出现',
     )
+  })
+
+  test('模型设置页主计数显示当前可用，且保留本地配置数', () => {
+    const page = source(MODELS_PAGE)
+    const groups = source(MODEL_GROUPS)
+    const providers = source(PROVIDER_TABLE)
+    const css = source(SETTINGS_CSS)
+
+    assert.match(page, /parseModelsAvailability\(m\)/, '页面应读取 settingsApi.models 的可选 summary/count')
+    assert.ok(!/<h3>模型<\/h3>\s*<span[^>]*>\{models\.length\}/s.test(groups), '主计数不能再是本地历史配置数')
+    assert.match(groups, /当前可用 \$\{currentAvailableTotal\} 个/, '主计数应明确显示当前可用')
+    assert.match(groups, /本地配置 \{models\.length\} 个/, '本地配置数仍需保留，避免误解为配置丢失')
+    assert.match(groups, /当前可用未知/, '分组计数缺失时必须显示未知')
+    assert.match(groups, /疑似下线/, '模型表应能区分疑似下线状态')
+    assert.match(providers, /<th>当前可用<\/th>/, '供应商行应显示当前可用数')
+    assert.match(providers, /探测模型/, '探测模型入口必须保留')
+    assert.match(css, /\.model-table col\.model-col-availability\s*\{/, '可用状态列应纳入固定布局')
+  })
+
+  test('模型可用性解析以后端实际字段为准，缺失一律未知', () => {
+    const availabilitySource = source(AVAILABILITY)
+
+    assert.match(availabilitySource, /source\.available_model_count/, '主计数应读后端 available_model_count')
+    assert.match(availabilitySource, /source\[`\$\{purpose\}_available`\]/, '分组应读后端 ll m/embedding/vision_available')
+    assert.match(availabilitySource, /provider\.available_model_count/, '供应商应读后端 available_model_count')
+    assert.match(availabilitySource, /provider\.catalog_status/, '供应商状态应读后端 catalog_status')
+    assert.match(availabilitySource, /provider\.catalog_checked_at/, '供应商同步时间应读后端 catalog_checked_at')
+    assert.match(availabilitySource, /status === 'missing'/, '模型下线状态应识别后端 missing')
+    assert.ok(!availabilitySource.includes('models.filter((model) => model.enabled).length'))
+    assert.ok(!availabilitySource.includes('fallbackItems.filter((model) => model.enabled).length'))
+  })
+
+  test('契约后端源默认优先当前仓库，sibling 回退需显式允许', () => {
+    const localRoot = resolve(ROOT, '..', 'local-repo')
+    const siblingRoot = resolve(ROOT, '..', 'model-sync-backend')
+    const localBackend = new Set([
+      join(localRoot, 'backend', 'app'),
+      join(localRoot, 'backend', 'app', 'serializers.py'),
+    ])
+    const siblingBackend = new Set([
+      join(siblingRoot, 'backend', 'app'),
+      join(siblingRoot, 'backend', 'app', 'serializers.py'),
+    ])
+    const exists = (path) => localBackend.has(path) || siblingBackend.has(path)
+
+    assert.equal(hasBackendSource(localRoot, exists), true)
+    assert.equal(resolveBackendRoot({ root: localRoot, env: {}, exists }), localRoot)
+    assert.equal(
+      resolveBackendRoot({ root: localRoot, env: { [SIBLING_BACKEND_ENV]: '1' }, exists }),
+      localRoot,
+      '当前仓库有后端源时，环境变量也不能覆盖本地源',
+    )
+
+    const emptyRoot = resolve(ROOT, '..', 'empty-repo')
+    assert.equal(resolveBackendRoot({ root: emptyRoot, env: {}, exists }), emptyRoot)
+    assert.equal(
+      resolveBackendRoot({ root: emptyRoot, env: { [SIBLING_BACKEND_ENV]: '1' }, exists }),
+      siblingRoot,
+    )
+    assert.equal(
+      resolveBackendRoot({ root: emptyRoot, env: { [SIBLING_BACKEND_ENV]: 'true' }, exists }),
+      emptyRoot,
+      '只有精确值 1 才允许回退',
+    )
+
+    const script = source(CONTRACT_ROOT)
+    assert.match(script, /hasBackendSource\(root, exists\)/)
+    assert.match(script, /WRK_CONTRACT_ALLOW_SIBLING_BACKEND/)
   })
 })

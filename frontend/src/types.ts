@@ -672,6 +672,14 @@ export interface Provider {
   protocol?: ProviderProtocol
   protocol_label?: string
   created_at: string | null
+  /** 后端同源字段：最近一次目录同步状态与结果。 */
+  catalog_status?: 'available' | 'unavailable' | 'unknown'
+  catalog_error?: string
+  catalog_checked_at?: string | null
+  available_model_count?: number | null
+  /** 兼容字段：后端序列化器同时提供 availability_count 与 last_probe_at。 */
+  availability_count?: number | null
+  last_probe_at?: string | null
 }
 
 export interface ModelConfig {
@@ -690,6 +698,11 @@ export interface ModelConfig {
   last_test_ok: boolean | null
   last_test_at: string | null
   last_test_message: string
+  /** 后端同源字段：available/missing/unknown；缺失显示未知，不用本地启用数代替。 */
+  availability_status?: 'available' | 'missing' | 'unknown'
+  availability_checked_at?: string | null
+  availability_reason?: string
+  missing_cycles?: number
 }
 
 /** 智能问答页的模型下拉项：只含展示所需字段，不含密钥与接口地址。 */
@@ -731,6 +744,49 @@ export interface DiscoverModelsResult {
   /** 探测失败原因（中文）；成功时为空串。失败时 items 可能为空或为内置清单 */
   error: string
   total: number
+}
+
+export interface ModelAvailabilityCounts {
+  total?: number | null
+  available?: number | null
+  missing?: number | null
+  available_model_count?: number | null
+  llm?: number | null
+  llm_available?: number | null
+  embedding?: number | null
+  embedding_available?: number | null
+  vision?: number | null
+  vision_available?: number | null
+  by_purpose?: Partial<Record<ModelPurpose, number | null>> | null
+}
+
+export interface LegacyModelAvailabilityCounts {
+  total?: number | null
+  by_purpose?: Partial<Record<ModelPurpose, number | null>> | null
+}
+
+export interface ModelAvailabilitySummary {
+  /** 后端 summary 是中文描述字符串；对象形式仅用于兼容早期前端草案。 */
+  text?: string
+  total?: number | null
+  by_purpose?: Partial<Record<ModelPurpose, number | null>> | null
+}
+
+export interface SettingsModelsResponse {
+  items: ModelConfig[]
+  total: number
+  page?: number
+  page_size?: number
+  summary?: string | ModelAvailabilitySummary | null
+  counts?: ModelAvailabilityCounts | null
+  available_model_count?: number | null
+}
+
+export interface SettingsProvidersResponse {
+  items: Provider[]
+  total: number
+  page?: number
+  page_size?: number
 }
 
 export interface ModelImportItem {

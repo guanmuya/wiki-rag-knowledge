@@ -16,6 +16,11 @@ import { COLLAPSED_GROUPS_KEY, PURPOSE_ORDER, readCollapsedGroups } from './mode
 import { AUDIT_PAGE_SIZE, AuditPanel, useAudit } from './models/AuditPanel'
 import { ProviderTable } from './models/ProviderTable'
 import { ModelGroups } from './models/ModelGroups'
+import {
+  availableTotalFor,
+  parseModelsAvailability,
+  type PageAvailabilityCounts,
+} from './models/availability'
 import { EmbeddingCard, type EmbedKbView } from './models/EmbeddingCard'
 import { ProviderFormModal, useProviderForm } from './models/ProviderFormModal'
 import { ModelFormModal, useModelForm } from './models/ModelFormModal'
@@ -28,6 +33,9 @@ export default function ModelsPage() {
 
   const [providers, setProviders] = useState<Provider[]>([])
   const [models, setModels] = useState<ModelConfig[]>([])
+  const [availability, setAvailability] = useState<PageAvailabilityCounts>(() =>
+    parseModelsAvailability(null),
+  )
   const [collapsedGroups, setCollapsedGroups] =
     useState<Record<ModelPurpose, boolean>>(readCollapsedGroups)
   const [loading, setLoading] = useState(true)
@@ -55,6 +63,7 @@ export default function ModelsPage() {
       const [p, m] = await Promise.all([settingsApi.providers(), settingsApi.models()])
       setProviders(p.items ?? [])
       setModels(m.items ?? [])
+      setAvailability(parseModelsAvailability(m))
       setError(null)
     } catch (err) {
       setError(err)
@@ -225,6 +234,11 @@ export default function ModelsPage() {
   const unknownConsistency = embedKbs.some((kb) => kb.state === 'unknown') ||
     (embedKbs.length === 0 && embedStatus?.has_index === true)
   const hasIndexedKb = embedKbs.some((kb) => kb.state === 'consistent' || kb.state === 'mismatch')
+  const currentAvailableTotal = availableTotalFor(
+    providers,
+    undefined,
+    availability,
+  )
 
   return (
     <>
@@ -312,6 +326,8 @@ export default function ModelsPage() {
 
           <ModelGroups
             models={models}
+            currentAvailableTotal={currentAvailableTotal}
+            availability={availability}
             collapsedGroups={collapsedGroups}
             onToggleGroup={toggleGroup}
             onCreate={(purpose) => modelForm.openModel('create', purpose)}
