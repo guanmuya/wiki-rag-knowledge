@@ -136,6 +136,40 @@ def test_fresh_database_needs_no_migration(tmp_path):
     engine.dispose()
 
 
+def test_catalog_columns_are_added_with_safe_defaults(tmp_path):
+    """老库补列后必须保持历史模型配置可用，且可用性默认 unknown。"""
+    db_path, engine = _make_old_db(tmp_path, [
+        ("providers", "catalog_status"), ("providers", "catalog_error"),
+        ("providers", "catalog_checked_at"), ("providers", "available_model_count"),
+        ("model_configs", "availability_status"), ("model_configs", "availability_checked_at"),
+        ("model_configs", "availability_reason"), ("model_configs", "missing_cycles"),
+    ])
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO providers (name, base_url, api_key_enc, enabled, protocol, created_at) "
+            "VALUES ('旧供应商', 'http://127.0.0.1:9/v1', '', 1, 'openai', '2026-01-01 00:00:00')"))
+        conn.execute(text(
+            "INSERT INTO model_configs (provider_id, purpose, model, label, params, is_default, "
+            "enabled, embed_dim, embed_signature, last_test_ok, last_test_message, created_at) "
+            "VALUES (1, 'llm', 'old-model', '旧模型', '{}', 1, 1, 0, '', 1, '', "
+            "'2026-01-01 00:00:00')"))
+
+    added = ensure_sqlite_columns(engine, models.Base.metadata)
+
+    assert {
+        "providers.catalog_status", "providers.catalog_error", "providers.available_model_count",
+        "model_configs.availability_status", "model_configs.missing_cycles",
+    } <= set(added)
+    with engine.begin() as conn:
+        row = conn.execute(text(
+            "SELECT p.catalog_status, p.available_model_count, m.availability_status, "
+            "m.missing_cycles, m.is_default, m.enabled, m.last_test_ok "
+            "FROM providers p JOIN model_configs m ON m.provider_id = p.id"
+        )).one()
+    assert row == ("unknown", 0, "unknown", 0, 1, 1, 1)
+    engine.dispose()
+
+
 def test_repo_database_upgrades_cleanly(tmp_path):
     """真实场景：仓库里已有的 data/db/app.sqlite3（若存在）应能被安全升级。"""
     from pathlib import Path

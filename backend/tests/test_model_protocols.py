@@ -750,8 +750,10 @@ def test_old_database_gets_protocol_column(tmp_path):
     with engine.begin() as conn:
         conn.execute(text('ALTER TABLE "providers" DROP COLUMN "protocol"'))
         conn.execute(text(
-            "INSERT INTO providers (name, base_url, api_key_enc, enabled, created_at) "
-            "VALUES ('旧供应商', 'http://127.0.0.1:9/v1', '', 1, '2026-01-01 00:00:00')"))
+            "INSERT INTO providers (name, base_url, api_key_enc, enabled, catalog_status, "
+            "catalog_error, available_model_count, created_at) "
+            "VALUES ('旧供应商', 'http://127.0.0.1:9/v1', '', 1, 'unknown', '', 0, "
+            "'2026-01-01 00:00:00')"))
 
     added = ensure_sqlite_columns(engine, models.Base.metadata)
     assert "providers.protocol" in added
