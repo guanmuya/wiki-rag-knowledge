@@ -24,19 +24,29 @@
  * 用法：`pnpm check:contract`（在 `frontend/` 下），或 `node frontend/scripts/check-api-contract.mjs`（仓库根目录）。
  * 只读：本脚本不写任何文件。
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { hasBackendSource, resolveBackendRoot } from './contract-backend-root.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 /** 仓库根目录（本文件在 frontend/scripts/ 下） */
 const ROOT = resolve(HERE, '..', '..')
+/** 默认只读当前仓库后端；缺后端源时仍需显式 env 才允许 sibling worktree。 */
+const BACKEND_ROOT = resolveBackendRoot({ root: ROOT })
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const backendRel = (rel) => {
+  const clean = rel.replace(/^frontend\//, '')
+  return clean
+}
+const readBackend = (rel) => readFileSync(join(BACKEND_ROOT, backendRel(rel)), 'utf8')
+const hasBackendFile = (rel) => existsSync(join(BACKEND_ROOT, backendRel(rel)))
 
 const problems = []
 const checks = []
 const fail = (group, message) => problems.push(`[${group}] ${message}`)
 const pass = (group, message) => checks.push(`[${group}] ${message}`)
+const skip = (group, message) => checks.push(`[${group}] 跳过：${message}`)
 
 // ------------------------------------------------------------------ 载荷接口 ↔ Pydantic 模型
 /**
@@ -54,6 +64,55 @@ const PAYLOAD_MODELS = [
   ['ModelPricePayload', 'ModelPriceIn'],
   ['AgentSessionPayload', 'AgentSessionIn'],
 ]
+
+/** 响应体字段：后端 serializers/routers 的字面 dict ↔ 前端手写接口。 */
+const RESPONSE_CONTRACTS = [
+  {
+    group: '响应体',
+    backend: 'backend/app/serializers.py',
+    function: 'provider_out',
+    frontend: 'Provider',
+    fields: [
+      'catalog_status', 'catalog_error', 'catalog_checked_at', 'available_model_count',
+      'availability_count', 'last_probe_at',
+    ],
+    capabilityFields: ['catalog_status', 'available_model_count'],
+  },
+  {
+    group: '响应体',
+    backend: 'backend/app/serializers.py',
+    function: 'model_out',
+    frontend: 'ModelConfig',
+    fields: [
+      'availability_status', 'availability_checked_at', 'availability_reason', 'missing_cycles',
+    ],
+    capabilityFields: ['availability_status', 'availability_checked_at'],
+  },
+  {
+    group: '响应体',
+    backend: 'backend/app/routers/settings.py',
+    function: 'list_models',
+    frontend: 'SettingsModelsResponse',
+    fields: ['items', 'total', 'counts', 'summary'],
+    capabilityFields: ['counts', 'summary'],
+  },
+]
+
+/** 取函数开头到下一个顶层 def 之前，收集 `key:` 形式的字面返回字段。 */
+function parseFunctionLiteralKeys(source, name) {
+  const lines = source.split(/\r?\n/)
+  const start = lines.findIndex((line) => new RegExp(`^def\\s+${name}\\s*\\(`).test(line))
+  if (start === -1) return null
+  const nextDefinition = lines.findIndex(
+    (line, index) => index > start && /^def\s+\w+\s*\(/.test(line),
+  )
+  const keys = new Set()
+  const end = nextDefinition === -1 ? lines.length : nextDefinition
+  for (let i = start + 1; i < end; i += 1) {
+    for (const match of lines[i].matchAll(/["']([A-Za-z_]\w*)["']\s*:/g)) keys.add(match[1])
+  }
+  return keys
+}
 
 /** 前端字面量联合类型 ↔ 后端某个模型的某个 `Literal[...]` 字段。 */
 const UNION_LITERALS = [
@@ -300,6 +359,36 @@ for (const [unionName, modelName, field] of UNION_LITERALS) {
   if (onlyBackend.length) fail('枚举', `${unionName} 少了后端取值：${onlyBackend.join(', ')}`)
   if (onlyFrontend.length) fail('枚举', `${unionName} 多出后端不认的取值：${onlyFrontend.join(', ')}`)
   pass('枚举', `${unionName} ↔ ${modelName}.${field}（${spec.literals.length} 取值）`)
+}
+
+// 2.5) 响应体字段（模型可用性）：后端实际返回字段必须在前端类型中存在
+for (const contract of RESPONSE_CONTRACTS) {
+  if (!hasBackendSource(BACKEND_ROOT) || !hasBackendFile(contract.backend)) {
+    continue
+  }
+  const backendSource = readBackend(contract.backend)
+  const backendKeys = parseFunctionLiteralKeys(backendSource, contract.function)
+  const frontendFields = tsInterfaces.get(contract.frontend)
+  if (!backendKeys || !frontendFields) {
+    fail(contract.group, `找不到 ${contract.backend} 中的 ${contract.function} 或 ${contract.frontend}`)
+    continue
+  }
+  if (!contract.capabilityFields.some((field) => backendKeys.has(field))) {
+    skip(
+      contract.group,
+      `${contract.backend}::${contract.function} 暂无新增可用性字段（本地后端源优先）`,
+    )
+    continue
+  }
+  for (const field of contract.fields) {
+    if (!backendKeys.has(field)) {
+      fail(contract.group, `后端 ${contract.function} 未返回预期字段 ${field}`)
+    }
+    if (!frontendFields.has(field)) {
+      fail(contract.group, `前端 ${contract.frontend} 缺少后端 ${contract.function} 返回的 ${field}`)
+    }
+  }
+  pass(contract.group, `${contract.function} → ${contract.frontend}（${contract.fields.length} 个字段）`)
 }
 
 // 3) 路由覆盖

@@ -119,6 +119,7 @@
 .model-table { table-layout: fixed; }
 .model-table td { overflow-wrap: anywhere; }
 .model-table col.model-col-provider { width: clamp(104px, 9vw, 132px); }
+.model-table col.model-col-availability { width: clamp(84px, 7.1vw, 104px); }
 .model-table col.model-col-dim { width: clamp(60px, 5.2vw, 76px); }
 .model-table col.model-col-default { width: clamp(84px, 7.1vw, 104px); }
 .model-table col.model-col-enabled { width: clamp(64px, 5.4vw, 80px); }

@@ -1,4 +1,8 @@
-import type { ModelConfig, ModelPurpose, ModelTestResult } from '../../types'
+import type {
+  ModelConfig,
+  ModelPurpose,
+  ModelTestResult,
+} from '../../types'
 import { formatMs, formatTime } from '../../utils'
 import {
   IconCheck,
@@ -9,9 +13,31 @@ import {
 } from '../../components/icons'
 import { Badge, Button, EmptyState } from '../../components/ui'
 import { PURPOSE_ICON, PURPOSE_LABEL, PURPOSE_ORDER } from './constants'
+import {
+  availableCountFor,
+  modelAvailabilityStatus,
+  type PageAvailabilityCounts,
+} from './availability'
+
+const AVAILABILITY_LABEL: Record<ReturnType<typeof modelAvailabilityStatus>, string> = {
+  available: '可用',
+  missing: '疑似下线',
+  unknown: '未知',
+}
+
+const AVAILABILITY_TONE: Record<
+  ReturnType<typeof modelAvailabilityStatus>,
+  'success' | 'warn' | 'muted'
+> = {
+  available: 'success',
+  missing: 'warn',
+  unknown: 'muted',
+}
 
 export function ModelGroups({
   models,
+  currentAvailableTotal,
+  availability,
   collapsedGroups,
   onToggleGroup,
   onCreate,
@@ -24,6 +50,8 @@ export function ModelGroups({
   testResults,
 }: {
   models: ModelConfig[]
+  currentAvailableTotal: number | null
+  availability: PageAvailabilityCounts
   collapsedGroups: Record<ModelPurpose, boolean>
   onToggleGroup: (purpose: ModelPurpose) => void
   onCreate: (purpose: ModelPurpose) => void
@@ -39,7 +67,11 @@ export function ModelGroups({
     <div className="card">
       <div className="card-head">
         <h3>模型</h3>
-        <span className="tiny muted">{models.length} 个</span>
+        <span className="tiny muted">
+          {currentAvailableTotal === null ? '当前可用未知' : `当前可用 ${currentAvailableTotal} 个`}
+          {' · '}
+          本地配置 {models.length} 个
+        </span>
       </div>
       <div className="card-body">
         {models.length === 0 ? (
@@ -50,9 +82,9 @@ export function ModelGroups({
         ) : (
           PURPOSE_ORDER.map((purpose) => {
             const group = models.filter((m) => m.purpose === purpose)
-            if (group.length === 0) return null
             const PurposeIcon = PURPOSE_ICON[purpose]
             const collapsed = collapsedGroups[purpose]
+            const currentAvailableCount = availableCountFor(purpose, undefined, availability)
             return (
               <div className={`model-group${collapsed ? ' is-collapsed' : ''}`} key={purpose}>
                 <div className="model-group-title">
@@ -70,7 +102,13 @@ export function ModelGroups({
                       <PurposeIcon size={16} />
                     </span>
                     <span className="model-group-name">{PURPOSE_LABEL[purpose]}</span>
-                    <span className="model-group-count">{group.length} 个</span>
+                    <span className="model-group-count" title="当前可用数来自最近一次自动同步；本地配置数不会被删除">
+                      {currentAvailableCount === null
+                        ? '当前可用未知'
+                        : `当前可用 ${currentAvailableCount} 个`}
+                      {' · '}
+                      本地配置 {group.length} 个
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -88,6 +126,7 @@ export function ModelGroups({
                     <colgroup>
                       <col />
                       <col className="model-col-provider" />
+                      <col className="model-col-availability" />
                       <col className="model-col-dim" />
                       <col className="model-col-default" />
                       <col className="model-col-enabled" />
@@ -98,6 +137,7 @@ export function ModelGroups({
                       <tr>
                         <th>模型</th>
                         <th>供应商</th>
+                        <th>可用状态</th>
                         <th>维度</th>
                         <th>默认</th>
                         <th>启用</th>
@@ -108,6 +148,7 @@ export function ModelGroups({
                     <tbody>
                       {group.map((m) => {
                         const res = testResults[m.id]
+                        const availabilityStatus = modelAvailabilityStatus(m)
                         return (
                           <tr key={m.id}>
                             <td>
@@ -115,6 +156,17 @@ export function ModelGroups({
                               <div className="mono tiny muted">{m.model}</div>
                             </td>
                             <td className="small">{m.provider_name}</td>
+                            <td className="small">
+                              <Badge tone={AVAILABILITY_TONE[availabilityStatus]}>
+                                {AVAILABILITY_LABEL[availabilityStatus]}
+                              </Badge>
+                              {availabilityStatus !== 'unknown' && m.availability_checked_at ? (
+                                <div className="tiny muted">
+                                  {'最近确认 '}
+                                  {formatTime(m.availability_checked_at)}
+                                </div>
+                              ) : null}
+                            </td>
                             <td className="small">{m.embed_dim || '—'}</td>
                             <td>
                               {m.is_default ? (

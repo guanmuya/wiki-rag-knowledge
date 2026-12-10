@@ -2,6 +2,17 @@ import type { Provider } from '../../types'
 import { formatTime } from '../../utils'
 import { Badge, Button, EmptyState } from '../../components/ui'
 import { PROTOCOL_HINT, PROTOCOL_SHORT, protocolOf } from './constants'
+import {
+  providerAvailabilityCount,
+  providerCatalogCheckedAt,
+  providerCatalogStatus,
+} from './availability'
+
+const CATALOG_LABEL: Record<string, string> = {
+  available: '同步成功',
+  unavailable: '同步失败',
+  unknown: '未同步',
+}
 
 export function ProviderTable({
   providers,
@@ -20,7 +31,7 @@ export function ProviderTable({
     <div className="card">
       <div className="card-head">
         <h3>供应商</h3>
-        <span className="tiny muted">{providers.length} 个</span>
+        <span className="tiny muted">共 {providers.length} 个 · 下方可查看当前可用数</span>
       </div>
       <div className="card-body card-body-flush">
         {providers.length === 0 ? (
@@ -43,6 +54,7 @@ export function ProviderTable({
                   <th>Base URL</th>
                   <th>API Key</th>
                   <th>状态</th>
+                  <th>当前可用</th>
                   <th>创建时间</th>
                   <th />
                 </tr>
@@ -70,6 +82,19 @@ export function ProviderTable({
                       <Badge tone={p.enabled ? 'success' : 'muted'}>
                         {p.enabled ? '启用' : '停用'}
                       </Badge>
+                    </td>
+                    <td className="small">
+                      {providerAvailabilityCount(p) === null ? (
+                        <span className="tiny muted">未知</span>
+                      ) : (
+                        <span>{providerAvailabilityCount(p)} 个</span>
+                      )}
+                      <div className="tiny muted" title={p.catalog_error || undefined}>
+                        {CATALOG_LABEL[providerCatalogStatus(p)] ?? providerCatalogStatus(p)}
+                        {providerCatalogCheckedAt(p)
+                          ? ` · ${formatTime(providerCatalogCheckedAt(p))}`
+                          : ''}
+                      </div>
                     </td>
                     <td className="small muted nowrap">{formatTime(p.created_at)}</td>
                     <td className="actions">

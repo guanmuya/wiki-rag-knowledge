@@ -40,6 +40,8 @@ import type {
   RouteInfo,
   SearchPreviewRaw,
   SearchPreviewResponse,
+  SettingsModelsResponse,
+  SettingsProvidersResponse,
   Task,
   UpdateUserPayload,
   UploadResponse,
@@ -806,7 +808,7 @@ export const chatApi = {
 
 // ---------------------------------------------------------------- 模型设置
 export const settingsApi = {
-  providers: () => request<Paged<Provider>>('/settings/providers'),
+  providers: () => request<SettingsProvidersResponse>('/settings/providers'),
   createProvider: (payload: ProviderPayload) =>
     request<Provider>('/settings/providers', { method: 'POST', body: payload }),
   updateProvider: (id: number, payload: Partial<ProviderPayload>) =>
@@ -827,7 +829,7 @@ export const settingsApi = {
       body: { items },
     }),
 
-  models: () => request<Paged<ModelConfig>>('/settings/models'),
+  models: () => request<SettingsModelsResponse>('/settings/models'),
   createModel: (payload: ModelPayload) =>
     request<ModelConfig>('/settings/models', { method: 'POST', body: payload }),
   updateModel: (id: number, payload: Partial<ModelPayload>) =>
