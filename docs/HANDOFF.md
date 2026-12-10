@@ -1,10 +1,10 @@
 # 交接说明
 
-> **当前版本 v1.0.29（2026-12-08）｜当前状态：v1.0.29 文档口径已同步；发布状态以 GitHub Release 为准**
+> **当前版本 v1.0.30（2026-12-10）｜当前状态：v1.0.30 文档口径已同步；发布状态以 GitHub Release 为准**
 >
 > | 项 | 当前状态 |
 > | --- | --- |
-> | 版本 | `1.0.29`（`backend/app/main.py` 的 `VERSION`、`frontend/package.json` 的 `version`） |
+> | 版本 | `1.0.30`（`backend/app/main.py` 的 `VERSION`、`frontend/package.json` 的 `version`） |
 > | 最近已确认发布的桌面安装包 | `wiki-rag-knowledge-1.0.22-x64-setup.exe`（NSIS，未签名，Win 会提示 SmartScreen）；**已发布** <https://github.com/guanmuya/wiki-rag-knowledge/releases/tag/v1.0.22>，产物指标见 `docs/evidence/release-v1.0.22-build.txt`、发布实测见 `docs/evidence/release-v1.0.22-publish.txt` |
 > | 后端测试 | 全量 `python -m pytest backend/tests -q` **通过、无新增 skip**；计数口径与一次真实运行输出见 `docs/FACTS.md` §2（全仓唯一记录，本首屏不复述数字） |
 > | 实验数据 | **配置 A 离线结果已落库**（`docs/results/` 16 个文件、`docs/EXPERIMENT.md` §8、`docs/THESIS.md` §4）；配置 B 在线、人工标注与实际 p 值仍按约定标「待实验」 |
