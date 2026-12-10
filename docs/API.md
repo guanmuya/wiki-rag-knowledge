@@ -416,6 +416,7 @@
 | POST | `/api/settings/providers` | `{name,base_url,api_key,enabled}` |
 | PATCH | `/api/settings/providers/{id}` | `api_key` 传空=不改，传 `"__clear__"`=清空 |
 | POST | `/api/settings/providers/{id}/discover` | 探测供应商侧模型列表；**永远返回 200 + 结果对象** `{provider_id, protocol, items[], source, error, total}`，`items[]` 含 `already_imported`；探测失败是正常业务状态（`routers/settings.py` 的 `discover_provider_models()`） |
+| GET | `/api/settings/providers/{id}/catalog` | 返回最近一次可信 API 探测的供应商模型目录快照 `{provider_id, source, items[], total}`（`routers/settings.py` 的 `provider_catalog()`） |
 | POST | `/api/settings/providers/{id}/models/import` | `{items:[{model,purpose,label}]}` 批量导入；按 `(provider, purpose, model)` 幂等，已存在跳过 → `{created[], skipped[], created_count, skipped_count}`（`routers/settings.py` 的 `import_provider_models()`） |
 | DELETE | `/api/settings/providers/{id}` | 同时删除其模型 |
 | GET | `/api/settings/models` | 模型列表，含 `provider_name`、`last_test_*` |
