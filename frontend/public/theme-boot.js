@@ -41,4 +41,13 @@
 
   var meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', CHROME_BACKGROUND[theme])
+
+  /* Semi Design 的暗色令牌挂在 body[theme-mode] 上。脚本在 <head> 里执行时
+     body 还不存在，因此等 DOM 解析出 body 后补写一次；React 挂载后
+     src/theme.tsx 的 applyTheme 会继续维护同一个属性。 */
+  function applyBodyTheme() {
+    if (document.body) document.body.setAttribute('theme-mode', theme)
+  }
+  if (document.body) applyBodyTheme()
+  else document.addEventListener('DOMContentLoaded', applyBodyTheme)
 })()

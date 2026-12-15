@@ -1,39 +1,35 @@
+import { Table } from '@douyinfe/semi-ui'
 import type { UsageSummary, UsageTotals } from '../../api'
 import { formatNumber } from '../../utils'
 import { formatAmount } from './format'
 
+type BreakdownRow = UsageTotals & { label: string }
+
 /** 来源汇总与「个人 Agent 按核心」两张表；两者共用同一组列。 */
-function Row({ label, bucket, currency }: { label: string; bucket: UsageTotals; currency: string }) {
-  return (
-    <tr>
-      <td><span className="strong">{label}</span></td>
-      <td>{formatNumber(bucket.calls)}</td>
-      <td>{formatNumber(bucket.prompt_tokens)}</td>
-      <td>{formatNumber(bucket.completion_tokens)}</td>
-      <td>{formatNumber(bucket.embed_tokens)}</td>
-      <td>{formatNumber(bucket.total_tokens)}</td>
-      <td>{formatAmount(bucket.cost.amount, currency)}</td>
-      <td>{formatNumber(bucket.cost.unpriced_records)}</td>
-    </tr>
-  )
+function buildColumns(first: string, currency: string) {
+  const numeric = (title: string, value: (bucket: UsageTotals) => string) => ({
+    title,
+    align: 'right' as const,
+    render: (_: unknown, bucket: UsageTotals) => value(bucket),
+  })
+  return [
+    {
+      title: first,
+      dataIndex: 'label',
+      render: (_: unknown, bucket: BreakdownRow) => <span className="strong">{bucket.label}</span>,
+    },
+    numeric('调用与操作', (bucket) => formatNumber(bucket.calls)),
+    numeric('输入 Token', (bucket) => formatNumber(bucket.prompt_tokens)),
+    numeric('输出 Token', (bucket) => formatNumber(bucket.completion_tokens)),
+    numeric('向量 Token', (bucket) => formatNumber(bucket.embed_tokens)),
+    numeric('Token 合计', (bucket) => formatNumber(bucket.total_tokens)),
+    numeric('估算费用', (bucket) => formatAmount(bucket.cost.amount, currency)),
+    numeric('未计价次数', (bucket) => formatNumber(bucket.cost.unpriced_records)),
+  ]
 }
 
 export default function UsageBreakdown({ data }: { data: UsageSummary }) {
   const currency = data.currency
-  const columns = (first: string) => (
-    <thead>
-      <tr>
-        <th>{first}</th>
-        <th>调用与操作</th>
-        <th>输入 Token</th>
-        <th>输出 Token</th>
-        <th>向量 Token</th>
-        <th>Token 合计</th>
-        <th>估算费用</th>
-        <th>未计价次数</th>
-      </tr>
-    </thead>
-  )
 
   return (
     <section className="card usage-breakdown" aria-labelledby="usage-sources-title">
@@ -42,14 +38,14 @@ export default function UsageBreakdown({ data }: { data: UsageSummary }) {
         <span className="tiny muted">按知识库处理、问答与个人 Agent 分别汇总，跨多个知识库的问答只算一次</span>
       </div>
       <div className="table-wrap table-wrap--scroll">
-        <table className="table usage-numeric">
-          {columns('来源')}
-          <tbody>
-            {data.by_source.map((source) => (
-              <Row key={source.source} label={source.label} bucket={source} currency={currency} />
-            ))}
-          </tbody>
-        </table>
+        <Table
+          className="usage-numeric-table"
+          rowKey="label"
+          size="small"
+          pagination={false}
+          columns={buildColumns('来源', currency) as never}
+          dataSource={data.by_source}
+        />
       </div>
 
       {data.by_core.length > 0 ? (
@@ -58,14 +54,14 @@ export default function UsageBreakdown({ data }: { data: UsageSummary }) {
             <h3 id="usage-cores-title">个人 Agent 按核心</h3>
           </div>
           <div className="table-wrap table-wrap--scroll">
-            <table className="table usage-numeric" aria-labelledby="usage-cores-title">
-              {columns('核心')}
-              <tbody>
-                {data.by_core.map((core) => (
-                  <Row key={core.core_id || 'unknown'} label={core.label} bucket={core} currency={currency} />
-                ))}
-              </tbody>
-            </table>
+            <Table
+              className="usage-numeric-table"
+              rowKey="label"
+              size="small"
+              pagination={false}
+              columns={buildColumns('核心', currency) as never}
+              dataSource={data.by_core}
+            />
           </div>
         </>
       ) : null}

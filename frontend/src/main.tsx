@@ -1,11 +1,15 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
+import { ConfigProvider } from '@douyinfe/semi-ui'
+import zhCN from '@douyinfe/semi-ui/lib/es/locale/source/zh_CN'
 import App from './App'
 import { AuthProvider, ToastProvider } from './auth'
 import { initApiBase } from './api'
 import ErrorBoundary from './components/ErrorBoundary'
 import { ThemeProvider } from './theme'
+// Semi 的样式必须先于项目样式加载：13-semi.css 里用同权重覆盖品牌主色。
+import '@douyinfe/semi-ui/dist/css/semi.min.css'
 import './styles.css'
 
 /**
@@ -31,17 +35,20 @@ async function bootstrap(): Promise<void> {
           这里接的是门（BackendGate）/ Provider 等更外层组件抛错的情况，
           目的是任何情况下都不出现白屏。 */}
       <ErrorBoundary title="应用没有正常启动" fullscreen>
-        {/* 外观 Provider 放在最外层：登录页、初始化页、后端兜底页也要跟着主题走。
+        {/* Semi 的全局配置：中文文案 + 后续可在这里接主题。
+            外观 Provider 放在外层：登录页、初始化页、后端兜底页也要跟着主题走。
             首屏那一帧由 index.html 里的 theme-boot.js 先落地，这里只接管后续变化。 */}
-        <ThemeProvider>
-          <Router>
-            <ToastProvider>
-              <AuthProvider>
-                <App />
-              </AuthProvider>
-            </ToastProvider>
-          </Router>
-        </ThemeProvider>
+        <ConfigProvider locale={zhCN}>
+          <ThemeProvider>
+            <Router>
+              <ToastProvider>
+                <AuthProvider>
+                  <App />
+                </AuthProvider>
+              </ToastProvider>
+            </Router>
+          </ThemeProvider>
+        </ConfigProvider>
       </ErrorBoundary>
     </React.StrictMode>,
   )

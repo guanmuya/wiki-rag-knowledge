@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Table } from '@douyinfe/semi-ui'
 import { ApiError, wikiApi } from '../api'
 import type {
   KnowledgeBase,
@@ -851,32 +852,40 @@ export default function WikiTab({
             )}
           </>
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>版本</th>
-                  <th>来源</th>
-                  <th>时间</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {versions.map((v) => (
-                  <tr key={v.id}>
-                    <td>v{v.version_no}</td>
-                    <td>{originLabel(v.origin)}</td>
-                    <td className="small muted">{formatTime(v.created_at)}</td>
-                    <td className="actions">
-                      <button type="button" className="btn-link" onClick={() => setViewVersion(v)}>
-                        查看内容
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={false}
+            dataSource={versions}
+            columns={[
+              {
+                title: '版本',
+                dataIndex: 'version_no',
+                render: (_: unknown, v: WikiPageVersion) => `v${v.version_no}`,
+              },
+              {
+                title: '来源',
+                dataIndex: 'origin',
+                render: (_: unknown, v: WikiPageVersion) => originLabel(v.origin),
+              },
+              {
+                title: '时间',
+                dataIndex: 'created_at',
+                render: (_: unknown, v: WikiPageVersion) => (
+                  <span className="small muted">{formatTime(v.created_at)}</span>
+                ),
+              },
+              {
+                title: '',
+                dataIndex: 'actions',
+                render: (_: unknown, v: WikiPageVersion) => (
+                  <Button size="sm" variant="ghost" onClick={() => setViewVersion(v)}>
+                    查看内容
+                  </Button>
+                ),
+              },
+            ] as never}
+          />
         )}
       </Modal>
 

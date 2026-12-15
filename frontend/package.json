@@ -18,6 +18,8 @@
     "test": "node --test tests/e2e.test.mjs tests/error-hints.test.mjs tests/agent-no-kb.test.mjs tests/usage-page.test.mjs tests/ui-controls.test.mjs tests/theme.test.mjs"
   },
   "dependencies": {
+    "@douyinfe/semi-icons": "^2.105.2",
+    "@douyinfe/semi-ui": "^2.105.2",
     "dompurify": "^3.2.4",
     "electron-updater": "^6.8.11",
     "marked": "^15.0.7",

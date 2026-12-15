@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Field, TextInput } from '../components/ui'
+import { Button, Field, TextInput } from '../components/ui'
 import { errorText } from '../utils'
 import { notifySetupCompleted, setupApi } from '../api'
 import type { SetupStatus } from '../types'
@@ -191,10 +191,9 @@ export default function SetupPage() {
             />
           </Field>
 
-          <button type="submit" className="btn btn-primary full" disabled={busy}>
-            {busy ? <span className="spinner" style={{ width: 14, height: 14 }} /> : null}
+          <Button type="submit" variant="primary" className="full" loading={busy}>
             {busy ? '创建中…' : '创建管理员并进入系统'}
-          </button>
+          </Button>
         </form>
         </div>
 

@@ -1,3 +1,4 @@
+import { Switch, Table } from '@douyinfe/semi-ui'
 import type {
   ModelConfig,
   ModelPurpose,
@@ -63,6 +64,122 @@ export function ModelGroups({
   testing: number | null
   testResults: Record<number, ModelTestResult>
 }) {
+  const columns = [
+    {
+      title: '模型',
+      dataIndex: 'model',
+      render: (_: unknown, m: ModelConfig) => (
+        <div>
+          <div className="strong">{m.label || m.model}</div>
+          <div className="mono tiny muted">{m.model}</div>
+        </div>
+      ),
+    },
+    {
+      title: '供应商',
+      dataIndex: 'provider_name',
+      render: (_: unknown, m: ModelConfig) => <span className="small">{m.provider_name}</span>,
+    },
+    {
+      title: '可用状态',
+      dataIndex: 'availability',
+      render: (_: unknown, m: ModelConfig) => {
+        const status = modelAvailabilityStatus(m)
+        return (
+          <div className="small">
+            <Badge tone={AVAILABILITY_TONE[status]}>{AVAILABILITY_LABEL[status]}</Badge>
+            {status !== 'unknown' && m.availability_checked_at ? (
+              <div className="tiny muted">最近确认 {formatTime(m.availability_checked_at)}</div>
+            ) : null}
+          </div>
+        )
+      },
+    },
+    {
+      title: '维度',
+      dataIndex: 'embed_dim',
+      render: (_: unknown, m: ModelConfig) => <span className="small">{m.embed_dim || '—'}</span>,
+    },
+    {
+      title: '默认',
+      dataIndex: 'is_default',
+      render: (_: unknown, m: ModelConfig) =>
+        m.is_default ? (
+          <Badge tone="info">默认</Badge>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => onSetDefault(m)}>
+            设为默认
+          </Button>
+        ),
+    },
+    {
+      title: '启用',
+      dataIndex: 'enabled',
+      render: (_: unknown, m: ModelConfig) => (
+        <Switch
+          size="small"
+          checked={m.enabled}
+          aria-label={`启用 ${m.label || m.model}`}
+          onChange={() => onToggle(m)}
+        />
+      ),
+    },
+    {
+      title: '最近测试',
+      dataIndex: 'last_test_at',
+      render: (_: unknown, m: ModelConfig) => {
+        const res = testResults[m.id]
+        return (
+          <div className="row" style={{ gap: 8 }}>
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={testing === m.id}
+              onClick={() => onTest(m)}
+            >
+              连接测试
+            </Button>
+            {res ? (
+              <span className={`test-result ${res.ok ? 'test-ok' : 'test-fail'}`}>
+                {res.ok ? <IconCheck size={12} /> : <IconClose size={12} />} {res.message}
+                {res.ok ? ` · ${formatMs(res.latency_ms)}` : ''}
+              </span>
+            ) : m.last_test_at ? (
+              <span
+                className={`test-result ${m.last_test_ok ? 'test-ok' : 'test-fail'}`}
+                title={m.last_test_message}
+              >
+                {m.last_test_ok ? <IconCheck size={12} /> : <IconClose size={12} />}{' '}
+                {formatTime(m.last_test_at)}
+              </span>
+            ) : (
+              <span className="tiny muted">未测试</span>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      title: '',
+      dataIndex: 'actions',
+      render: (_: unknown, m: ModelConfig) => (
+        <div className="table-actions">
+          <Button size="sm" variant="ghost" onClick={() => onEdit(m)}>
+            编辑
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="wrk-link-danger"
+            onClick={() => onDelete(m)}
+          >
+            删除
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
   return (
     <div className="card">
       <div className="card-head">
@@ -119,134 +236,14 @@ export function ModelGroups({
                     添加模型
                   </button>
                 </div>
-                <div className="table-wrap" hidden={collapsed}>
-                  {/* 三个用途的表共用同一套列宽（.model-table 固定布局）：
-                      维度列在非向量表里显示「—」，这样跨表的列头才对得齐。 */}
-                  <table className="table model-table">
-                    <colgroup>
-                      <col />
-                      <col className="model-col-provider" />
-                      <col className="model-col-availability" />
-                      <col className="model-col-dim" />
-                      <col className="model-col-default" />
-                      <col className="model-col-enabled" />
-                      <col className="model-col-tested" />
-                      <col className="model-col-actions" />
-                    </colgroup>
-                    <thead>
-                      <tr>
-                        <th>模型</th>
-                        <th>供应商</th>
-                        <th>可用状态</th>
-                        <th>维度</th>
-                        <th>默认</th>
-                        <th>启用</th>
-                        <th>最近测试</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {group.map((m) => {
-                        const res = testResults[m.id]
-                        const availabilityStatus = modelAvailabilityStatus(m)
-                        return (
-                          <tr key={m.id}>
-                            <td>
-                              <div className="strong">{m.label || m.model}</div>
-                              <div className="mono tiny muted">{m.model}</div>
-                            </td>
-                            <td className="small">{m.provider_name}</td>
-                            <td className="small">
-                              <Badge tone={AVAILABILITY_TONE[availabilityStatus]}>
-                                {AVAILABILITY_LABEL[availabilityStatus]}
-                              </Badge>
-                              {availabilityStatus !== 'unknown' && m.availability_checked_at ? (
-                                <div className="tiny muted">
-                                  {'最近确认 '}
-                                  {formatTime(m.availability_checked_at)}
-                                </div>
-                              ) : null}
-                            </td>
-                            <td className="small">{m.embed_dim || '—'}</td>
-                            <td>
-                              {m.is_default ? (
-                                <Badge tone="info">默认</Badge>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="btn-link"
-                                  onClick={() => onSetDefault(m)}
-                                >
-                                  设为默认
-                                </button>
-                              )}
-                            </td>
-                            <td>
-                              <label className={`switch${m.enabled ? ' on' : ''}`}>
-                                <input
-                                  type="checkbox"
-                                  checked={m.enabled}
-                                  aria-label={`启用 ${m.label || m.model}`}
-                                  onChange={() => onToggle(m)}
-                                />
-                              </label>
-                            </td>
-                            <td>
-                              <div className="row" style={{ gap: 8 }}>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  loading={testing === m.id}
-                                  onClick={() => onTest(m)}
-                                >
-                                  连接测试
-                                </Button>
-                                {res ? (
-                                  <span
-                                    className={`test-result ${
-                                      res.ok ? 'test-ok' : 'test-fail'
-                                    }`}
-                                  >
-                                    {res.ok ? <IconCheck size={12} /> : <IconClose size={12} />} {res.message}
-                                    {res.ok ? ` · ${formatMs(res.latency_ms)}` : ''}
-                                  </span>
-                                ) : m.last_test_at ? (
-                                  <span
-                                    className={`test-result ${
-                                      m.last_test_ok ? 'test-ok' : 'test-fail'
-                                    }`}
-                                    title={m.last_test_message}
-                                  >
-                                    {m.last_test_ok ? <IconCheck size={12} /> : <IconClose size={12} />} {formatTime(m.last_test_at)}
-                                  </span>
-                                ) : (
-                                  <span className="tiny muted">未测试</span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="actions">
-                              <div className="table-actions">
-                                <button
-                                  type="button"
-                                  className="btn-link"
-                                  onClick={() => onEdit(m)}
-                                >
-                                  编辑
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-link danger"
-                                  onClick={() => onDelete(m)}
-                                >
-                                  删除
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+                <div hidden={collapsed}>
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    pagination={false}
+                    columns={columns as never}
+                    dataSource={group}
+                  />
                 </div>
               </div>
             )

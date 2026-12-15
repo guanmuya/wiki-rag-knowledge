@@ -11,7 +11,7 @@ import type {
 } from '../types'
 import { errorText, formatMs } from '../utils'
 import { IconAlert } from '../components/icons'
-import { Button, ConfirmDialog, ErrorState, Modal, SkeletonLines } from '../components/ui'
+import { Button, ConfirmDialog, ErrorState, Modal, SkeletonLines, Tabs } from '../components/ui'
 import { COLLAPSED_GROUPS_KEY, PURPOSE_ORDER, readCollapsedGroups } from './models/constants'
 import { AUDIT_PAGE_SIZE, AuditPanel, useAudit } from './models/AuditPanel'
 import { ProviderTable } from './models/ProviderTable'
@@ -273,28 +273,19 @@ export default function ModelsPage() {
         </div>
       </div>
 
-      {/* 页级页签：一条通栏下划线，和知识库详情页同一种形态（不再套一张卡片） */}
-      <div className="tabs page-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'models'}
-          className={`tab ${tab === 'models' ? 'active' : ''}`}
-          onClick={() => setTab('models')}
-        >
-          供应商与模型
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'audit'}
-          className={`tab ${tab === 'audit' ? 'active' : ''}`}
-          onClick={() => setTab('audit')}
-        >
-          审计日志
-          {auditLoaded ? <span className="tab-badge">{auditTotal}</span> : null}
-        </button>
-      </div>
+      {/* 页级页签：与知识库详情页共用同一套 Semi Tabs */}
+      <Tabs
+        value={tab}
+        onChange={(key) => setTab(key as 'models' | 'audit')}
+        items={[
+          { key: 'models', label: '供应商与模型' },
+          {
+            key: 'audit',
+            label: '审计日志',
+            badge: auditLoaded ? auditTotal : undefined,
+          },
+        ]}
+      />
 
       {tab === 'audit' ? (
         <AuditPanel

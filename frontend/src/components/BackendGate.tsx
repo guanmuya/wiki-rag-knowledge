@@ -5,7 +5,7 @@ import { useAuth } from '../auth'
 import { LOG_EMPTY, LOG_READ_FAILED } from '../shared/messages'
 import { probeFailureHint } from '../shared/userFacingErrors'
 import type { DesktopInfo, StartupFailure } from '../types'
-import { Spinner } from './ui'
+import { Button, Spinner } from './ui'
 
 interface ProbeState {
   ok: boolean
@@ -186,13 +186,11 @@ export default function BackendGate({ children }: { children: ReactNode }) {
         <p className="backend-down-msg">{headline.action}</p>
 
         <div className="backend-down-actions">
-          <button type="button" className="btn btn-primary" onClick={() => void check()}>
+          <Button variant="primary" onClick={() => void check()}>
             重试连接
-          </button>
+          </Button>
           {isDesktop() ? (
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={async () => {
                 try {
                   await window.wrkDesktop?.restartBackend()
@@ -203,11 +201,11 @@ export default function BackendGate({ children }: { children: ReactNode }) {
               }}
             >
               重启后端
-            </button>
+            </Button>
           ) : null}
-          <button type="button" className="btn" onClick={() => setDetailOpen((v) => !v)}>
+          <Button onClick={() => setDetailOpen((v) => !v)}>
             {detailOpen ? '收起详情' : '查看详情'}
-          </button>
+          </Button>
         </div>
 
         {detailOpen ? (

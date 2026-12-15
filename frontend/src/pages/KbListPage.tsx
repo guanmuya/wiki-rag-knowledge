@@ -11,6 +11,7 @@ import {
   modeLabel,
   taskStatusClass,
 } from '../utils'
+import { RadioGroup, Table } from '@douyinfe/semi-ui'
 import {
   Badge,
   Button,
@@ -154,6 +155,91 @@ export default function KbListPage() {
     }
   }
 
+  const columns = [
+    {
+      title: '名称',
+      dataIndex: 'name',
+      render: (_: unknown, kb: KnowledgeBase) => (
+        <div>
+          <div className="strong">{kb.name}</div>
+          <div className="tiny muted truncate" style={{ maxWidth: 320 }}>
+            {kb.description || '暂无描述'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '模式',
+      dataIndex: 'mode',
+      render: (_: unknown, kb: KnowledgeBase) => (
+        <Badge tone={kb.mode === 'wiki' ? 'info' : 'muted'}>
+          {modeLabel(kb.mode, kb.mode_label)}
+        </Badge>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      render: (_: unknown, kb: KnowledgeBase) => (
+        <Badge tone={taskStatusClass(kb.status)}>
+          {kbStatusLabel(kb.status, kb.status_label)}
+        </Badge>
+      ),
+    },
+    {
+      title: '文档',
+      dataIndex: 'doc_count',
+      render: (_: unknown, kb: KnowledgeBase) => formatNumber(kb.stats?.doc_count),
+    },
+    {
+      title: '分块',
+      dataIndex: 'chunk_count',
+      render: (_: unknown, kb: KnowledgeBase) => formatNumber(kb.stats?.chunk_count),
+    },
+    {
+      title: 'Wiki 页',
+      dataIndex: 'wiki_page_count',
+      render: (_: unknown, kb: KnowledgeBase) => formatNumber(kb.stats?.wiki_page_count),
+    },
+    {
+      title: '我的权限',
+      dataIndex: 'my_level',
+      render: (_: unknown, kb: KnowledgeBase) => (
+        <Badge tone={kb.my_level === 'manage' ? 'success' : 'muted'}>
+          {kb.my_level === 'manage' ? '可管理' : '可读'}
+        </Badge>
+      ),
+    },
+    {
+      title: '创建时间',
+      dataIndex: 'created_at',
+      render: (_: unknown, kb: KnowledgeBase) => (
+        <span className="small muted nowrap">{formatTime(kb.created_at)}</span>
+      ),
+    },
+    {
+      title: '',
+      dataIndex: 'actions',
+      render: (_: unknown, kb: KnowledgeBase) => (
+        <div className="table-actions">
+          <Button size="sm" variant="ghost" onClick={() => navigate(`/kbs/${kb.id}`)}>
+            进入
+          </Button>
+          {isAdmin ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="wrk-link-danger"
+              onClick={() => setDeleteTarget(kb)}
+            >
+              删除
+            </Button>
+          ) : null}
+        </div>
+      ),
+    },
+  ]
+
   return (
     <>
       <div className="page-head">
@@ -162,26 +248,33 @@ export default function KbListPage() {
         </div>
         <div className="spacer" />
         <div className="page-head-actions">
-          <div className="view-switch" role="group" aria-label="知识库视图切换">
-            <button
-              type="button"
-              className={`view-switch-item ${view === 'card' ? 'active' : ''}`}
-              aria-pressed={view === 'card'}
-              onClick={() => setView('card')}
-            >
-              <CardViewIcon />
-              卡片
-            </button>
-            <button
-              type="button"
-              className={`view-switch-item ${view === 'table' ? 'active' : ''}`}
-              aria-pressed={view === 'table'}
-              onClick={() => setView('table')}
-            >
-              <TableViewIcon />
-              表格
-            </button>
-          </div>
+          <RadioGroup
+            type="button"
+            buttonSize="small"
+            value={view}
+            aria-label="知识库视图切换"
+            options={[
+              {
+                value: 'card',
+                label: (
+                  <span className="wrk-view-option">
+                    <CardViewIcon />
+                    卡片
+                  </span>
+                ),
+              },
+              {
+                value: 'table',
+                label: (
+                  <span className="wrk-view-option">
+                    <TableViewIcon />
+                    表格
+                  </span>
+                ),
+              },
+            ]}
+            onChange={(event) => setView(event.target.value as 'card' | 'table')}
+          />
           {isAdmin ? (
             <Button variant="primary" onClick={openCreate}>
               + 新建知识库
@@ -269,16 +362,17 @@ export default function KbListPage() {
               <div className="kb-card-actions">
                 <span className="tiny muted">进入详情 <IconChevronRight size={12} /></span>
                 {isAdmin ? (
-                  <button
-                    type="button"
-                    className="btn-link danger"
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="wrk-link-danger"
                     onClick={(e) => {
                       e.stopPropagation()
                       setDeleteTarget(kb)
                     }}
                   >
                     删除
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </article>
@@ -286,74 +380,13 @@ export default function KbListPage() {
         </div>
       ) : (
         <div className="card">
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>名称</th>
-                  <th>模式</th>
-                  <th>状态</th>
-                  <th>文档</th>
-                  <th>分块</th>
-                  <th>Wiki 页</th>
-                  <th>我的权限</th>
-                  <th>创建时间</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {kbs.map((kb) => (
-                  <tr key={kb.id}>
-                    <td>
-                      <div className="strong">{kb.name}</div>
-                      <div className="tiny muted truncate" style={{ maxWidth: 320 }}>
-                        {kb.description || '暂无描述'}
-                      </div>
-                    </td>
-                    <td>
-                      <Badge tone={kb.mode === 'wiki' ? 'info' : 'muted'}>
-                        {modeLabel(kb.mode, kb.mode_label)}
-                      </Badge>
-                    </td>
-                    <td>
-                      <Badge tone={taskStatusClass(kb.status)}>
-                        {kbStatusLabel(kb.status, kb.status_label)}
-                      </Badge>
-                    </td>
-                    <td>{formatNumber(kb.stats?.doc_count)}</td>
-                    <td>{formatNumber(kb.stats?.chunk_count)}</td>
-                    <td>{formatNumber(kb.stats?.wiki_page_count)}</td>
-                    <td>
-                      <Badge tone={kb.my_level === 'manage' ? 'success' : 'muted'}>
-                        {kb.my_level === 'manage' ? '可管理' : '可读'}
-                      </Badge>
-                    </td>
-                    <td className="small muted nowrap">{formatTime(kb.created_at)}</td>
-                    <td className="actions">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          className="btn-link"
-                          onClick={() => navigate(`/kbs/${kb.id}`)}
-                        >
-                          进入
-                        </button>
-                        {isAdmin ? (
-                          <button
-                            type="button"
-                            className="btn-link danger"
-                            onClick={() => setDeleteTarget(kb)}
-                          >
-                            删除
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={false}
+            columns={columns as never}
+            dataSource={kbs}
+          />
         </div>
       )}
 

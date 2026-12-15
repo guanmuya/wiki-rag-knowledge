@@ -97,9 +97,9 @@ export default function KbDetailPage() {
     <>
       <section className="card detail-hero">
       <div className="detail-head">
-        <button type="button" className="back-link" onClick={() => navigate('/kbs')}>
+        <Button size="sm" variant="ghost" onClick={() => navigate('/kbs')}>
           <IconArrowLeft size={12} /> 知识库
-        </button>
+        </Button>
         <div className="detail-title">
           <h1>{kb.name}</h1>
           <Badge tone={taskStatusClass(kb.status)}>

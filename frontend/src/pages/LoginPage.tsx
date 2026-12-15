@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { errorText } from '../utils'
-import { Field, LoadingBlock, Modal, TextInput } from '../components/ui'
+import { Button, Field, LoadingBlock, Modal, TextInput } from '../components/ui'
 import { authApi, metaApi } from '../api'
 import type { MetaInfo } from '../types'
 
@@ -167,10 +167,9 @@ export default function LoginPage() {
               autoComplete="current-password"
             />
           </Field>
-          <button type="submit" className="btn btn-primary full" disabled={busy}>
-            {busy ? <span className="spinner" style={{ width: 14, height: 14 }} /> : null}
+          <Button type="submit" variant="primary" className="full" loading={busy}>
             {busy ? '登录中…' : '登录'}
-          </button>
+          </Button>
         </form>
         </div>
         <div className="login-foot">
@@ -186,10 +185,9 @@ export default function LoginPage() {
         dismissable={false}
         width={440}
         footer={
-          <button type="submit" form="pwd-form" className="btn btn-primary" disabled={pwdBusy}>
-            {pwdBusy ? <span className="spinner" style={{ width: 14, height: 14 }} /> : null}
+          <Button type="submit" form="pwd-form" variant="primary" loading={pwdBusy}>
             保存并进入系统
-          </button>
+          </Button>
         }
       >
         <div className="confirm-text" style={{ marginBottom: 14 }}>

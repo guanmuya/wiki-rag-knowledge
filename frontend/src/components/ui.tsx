@@ -1,21 +1,64 @@
 import {
-  useEffect,
-  useRef,
+  Children,
+  isValidElement,
+  useMemo,
   type ButtonHTMLAttributes,
+  type ChangeEvent,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
+import {
+  Banner,
+  Button as SemiButton,
+  Empty,
+  Input,
+  Modal as SemiModal,
+  Progress,
+  Select as SemiSelect,
+  Skeleton,
+  Spin,
+  Tabs as SemiTabs,
+  Tag,
+  TextArea as SemiTextArea,
+} from '@douyinfe/semi-ui'
 import { errorText } from '../utils'
-import { IconAlert, IconClose, IconInbox } from './icons'
+
+/**
+ * 共享 UI 层。
+ *
+ * 2026-12 起这一层是 Semi Design 的薄封装：页面继续用原来的组件名与参数，
+ * 实际渲染交给 Semi（表单、弹窗、页签、进度、标签、空状态）。
+ * 这样业务代码不用关心 Semi 的 onChange(value) / visible / optionList 等差异，
+ * 也便于后续统一换主题。
+ */
+
+export type BadgeTone = 'success' | 'warn' | 'danger' | 'partial' | 'muted' | 'info'
+
+const TAG_COLORS: Record<BadgeTone, 'green' | 'orange' | 'red' | 'blue' | 'grey'> = {
+  success: 'green',
+  warn: 'orange',
+  danger: 'red',
+  partial: 'blue',
+  muted: 'grey',
+  info: 'blue',
+}
+
+/** 把 Semi Input 的 onChange(value) 适配回原生事件写法，页面侧一行都不用改。 */
+function emitChange<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+  handler: ((event: ChangeEvent<T>) => void) | undefined,
+  value: string | number,
+): void {
+  if (!handler) return
+  handler({ target: { value: String(value) } } as unknown as ChangeEvent<T>)
+}
 
 export function Spinner({ size = 16 }: { size?: number }) {
   return (
-    <span
-      className="spinner"
-      style={{ width: size, height: size }}
-      role="img"
+    <Spin
+      size={size <= 16 ? 'small' : 'middle'}
+      style={{ display: 'inline-flex', verticalAlign: 'middle' }}
       aria-label="加载中"
     />
   )
@@ -24,18 +67,20 @@ export function Spinner({ size = 16 }: { size?: number }) {
 export function LoadingBlock({ text = '加载中…' }: { text?: string }) {
   return (
     <div className="state-block">
-      <Spinner size={20} />
-      <span>{text}</span>
+      <Spin size="middle" tip={text}>
+        <span />
+      </Spin>
     </div>
   )
 }
 
 export function SkeletonLines({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="skeleton-block" aria-label="加载中">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="skeleton-line" style={{ width: `${92 - i * 12}%` }} />
-      ))}
+    <div aria-label="加载中">
+      <Skeleton
+        loading
+        placeholder={<Skeleton.Paragraph rows={rows} style={{ width: '100%' }} />}
+      />
     </div>
   )
 }
@@ -50,27 +95,32 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="state-block empty">
-      <div className="state-icon"><IconInbox size={18} /></div>
-      <div className="state-title">{title}</div>
-      {hint ? <div className="state-hint">{hint}</div> : null}
-      {action ? <div className="state-action">{action}</div> : null}
-    </div>
+    <Empty
+      title={title}
+      description={hint}
+      layout="vertical"
+      style={{ padding: '32px 16px' }}
+    >
+      {action ? <div style={{ marginTop: 16 }}>{action}</div> : null}
+    </Empty>
   )
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
-    <div className="state-block error">
-      <div className="state-icon"><IconAlert size={18} /></div>
-      <div className="state-title">{errorText(error)}</div>
-      {onRetry ? (
-        <div className="state-action">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
-            重试
-          </button>
-        </div>
-      ) : null}
+    <div style={{ padding: '8px 0' }}>
+      <Banner
+        type="danger"
+        fullMode={false}
+        title={errorText(error)}
+        description={
+          onRetry ? (
+            <SemiButton size="small" theme="borderless" type="danger" onClick={onRetry}>
+              重试
+            </SemiButton>
+          ) : undefined
+        }
+      />
     </div>
   )
 }
@@ -80,18 +130,35 @@ export function Badge({
   tone = 'muted',
 }: {
   children: ReactNode
-  tone?: 'success' | 'warn' | 'danger' | 'partial' | 'muted' | 'info'
+  tone?: BadgeTone
 }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>
+  return (
+    <Tag
+      className="wrk-badge"
+      size="small"
+      type="light"
+      color={TAG_COLORS[tone] as any}
+    >
+      {children}
+    </Tag>
+  )
 }
 
 export function ProgressBar({ value, tone }: { value: number; tone?: 'danger' | 'success' }) {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
   return (
-    <div className={`progress ${tone ? `progress-${tone}` : ''}`}>
-      <div className="progress-fill" style={{ width: `${clamped}%` }} />
-      <span className="progress-text">{clamped}%</span>
-    </div>
+    <Progress
+      percent={clamped}
+      showInfo
+      size="small"
+      stroke={
+        tone === 'danger'
+          ? 'var(--semi-color-danger)'
+          : tone === 'success'
+            ? 'var(--semi-color-success)'
+            : 'var(--semi-color-primary)'
+      }
+    />
   )
 }
 
@@ -112,57 +179,22 @@ export function Modal({
   width?: number
   dismissable?: boolean
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-
-  // 用 ref 保存最新的 onClose：调用方几乎都写成内联箭头函数（`() => setOpen(false)`），
-  // 每次父组件 re-render 都是新身份。若把它放进下面 effect 的依赖里，
-  // 输入框每敲一个字都会触发一次「卸载重挂」——effect 重跑时 `ref.current.focus()`
-  // 会把焦点从输入框抢到弹窗容器上，表现就是「只能输入一个字符，得再点一次」。
-  const onCloseRef = useRef(onClose)
-  useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dismissable) onCloseRef.current()
-    }
-    window.addEventListener('keydown', onKey)
-    // 只在「打开」这一刻把焦点移进弹窗，之后不再碰焦点
-    ref.current?.focus()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, dismissable])
-
-  if (!open) return null
   return (
-    <div
-      className="modal-mask"
-      onMouseDown={(e) => {
-        if (dismissable && e.target === e.currentTarget) onClose()
-      }}
+    <SemiModal
+      visible={open}
+      title={title}
+      onCancel={onClose}
+      footer={footer ? <div className="modal-foot">{footer}</div> : null}
+      width={width}
+      centered
+      maskClosable={dismissable}
+      closable={dismissable}
+      closeOnEsc={dismissable}
+      keepDOM={false}
+      bodyStyle={{ padding: '20px 24px' }}
     >
-      <div
-        className="modal"
-        style={{ width }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        ref={ref}
-      >
-        <header className="modal-head">
-          <h3>{title}</h3>
-          {dismissable ? (
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
-              <IconClose size={16} />
-            </button>
-          ) : null}
-        </header>
-        <div className="modal-body">{children}</div>
-        {footer ? <footer className="modal-foot">{footer}</footer> : null}
-      </div>
-    </div>
+      {children}
+    </SemiModal>
   )
 }
 
@@ -193,18 +225,17 @@ export function ConfirmDialog({
       width={460}
       footer={
         <>
-          <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+          <SemiButton theme="borderless" onClick={onCancel} disabled={busy}>
             取消
-          </button>
-          <button
-            type="button"
-            className={danger ? 'btn btn-danger' : 'btn btn-primary'}
+          </SemiButton>
+          <SemiButton
+            theme="solid"
+            type={danger ? 'danger' : 'primary'}
             onClick={onConfirm}
-            disabled={busy}
+            loading={busy}
           >
-            {busy ? <Spinner size={14} /> : null}
             {confirmText}
-          </button>
+          </SemiButton>
         </>
       }
     >
@@ -213,26 +244,50 @@ export function ConfirmDialog({
   )
 }
 
+type NativeButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
+  /** 原生按钮类型：页面表单提交会传 submit，映射到 Semi 的 htmlType */
+  type?: 'button' | 'submit' | 'reset'
+}
+
 export function Button({
   variant = 'default',
   size,
   loading,
   children,
   className,
+  type,
+  disabled,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: NativeButtonProps & {
   variant?: 'default' | 'primary' | 'ghost' | 'danger'
   size?: 'sm' | 'md'
   loading?: boolean
 }) {
-  const cls = ['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', className ?? '']
-    .filter(Boolean)
-    .join(' ')
   return (
-    <button type="button" className={cls} {...rest} disabled={rest.disabled || loading}>
-      {loading ? <Spinner size={14} /> : null}
+    <SemiButton
+      className={className}
+      theme={
+        variant === 'primary' || variant === 'danger'
+          ? 'solid'
+          : variant === 'ghost'
+            ? 'borderless'
+            : 'light'
+      }
+      type={
+        variant === 'primary'
+          ? 'primary'
+          : variant === 'danger'
+            ? 'danger'
+            : 'tertiary'
+      }
+      size={size === 'sm' ? 'small' : 'default'}
+      loading={loading}
+      disabled={disabled}
+      htmlType={type ?? 'button'}
+      {...rest}
+    >
       {children}
-    </button>
+    </SemiButton>
   )
 }
 
@@ -248,40 +303,82 @@ export function Field({
   error?: string
   children: ReactNode
   required?: boolean
-}) {
+}): React.JSX.Element {
+  // 仍用 <label> 包住控件：Semi Input 的原生 input 是后代节点，点标签文字能聚焦；
+  // Semi Select 不是 labelable 元素，点标签不会展开，但它自带 aria-label 用法不受影响。
   return (
-    <label className="field">
-      <span className="field-label">
+    <label className="wrk-field">
+      <span className="wrk-field-label">
         {label}
-        {required ? <span className="req">*</span> : null}
+        {required ? <span className="wrk-field-req">*</span> : null}
       </span>
       {children}
-      {error ? <span className="field-error">{error}</span> : null}
-      {!error && hint ? <span className="field-hint">{hint}</span> : null}
+      {error ? <span className="wrk-field-error">{error}</span> : null}
+      {!error && hint ? <span className="wrk-field-hint">{hint}</span> : null}
     </label>
   )
 }
 
-export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
-  const { className, ...rest } = props
-  return <input className={`input ${className ?? ''}`} {...rest} />
+type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'size'> & {
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void
 }
 
-export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const { className, ...rest } = props
-  return <textarea className={`input textarea ${className ?? ''}`} {...rest} />
-}
-
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  const { className, children, ...rest } = props
-  // 箭头画在 .select-wrap 上：<select> 是替换元素，自己的 ::after 不生效。
-  // 箭头颜色由 CSS 取 --c-text-muted，不再写死灰色（见 styles/03-controls.css）。
+export function TextInput({ onChange, className, ...rest }: TextInputProps) {
   return (
-    <span className="select-wrap">
-      <select className={`input select ${className ?? ''}`} {...rest}>
-        {children}
-      </select>
-    </span>
+    <Input
+      className={className}
+      {...(rest as any)}
+      onChange={(value) => emitChange<HTMLInputElement>(onChange, value)}
+    />
+  )
+}
+
+type TextAreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> & {
+  onChange?: (event: ChangeEvent<HTMLTextAreaElement>) => void
+}
+
+export function TextArea({ onChange, className, ...rest }: TextAreaProps) {
+  return (
+    <SemiTextArea
+      className={className}
+      {...(rest as any)}
+      onChange={(value) => emitChange<HTMLTextAreaElement>(onChange, value)}
+    />
+  )
+}
+
+interface OptionLikeProps {
+  value?: string | number
+  disabled?: boolean
+  children?: ReactNode
+}
+
+function optionsFromChildren(children: ReactNode) {
+  const options: Array<{ label: ReactNode; value: string | number; disabled?: boolean }> = []
+  Children.forEach(children, (child) => {
+    if (!isValidElement(child)) return
+    if (child.type === 'option') {
+      const props = child.props as OptionLikeProps
+      const value = props.value ?? (typeof props.children === 'string' ? props.children : '')
+      options.push({ label: props.children, value, disabled: props.disabled })
+    }
+  })
+  return options
+}
+
+type NativeSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'size'> & {
+  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void
+}
+
+export function Select({ children, onChange, className, ...rest }: NativeSelectProps) {
+  const optionList = useMemo(() => optionsFromChildren(children), [children])
+  return (
+    <SemiSelect
+      className={className}
+      optionList={optionList}
+      {...(rest as any)}
+      onChange={(value) => emitChange<HTMLSelectElement>(onChange, value as string | number)}
+    />
   )
 }
 
@@ -294,21 +391,25 @@ export function Tabs<T extends string>({
   items: Array<{ key: T; label: string; badge?: ReactNode }>
   onChange: (key: T) => void
 }) {
+  const tabList = items.map((item) => ({
+    itemKey: item.key,
+    tab: (
+      <span className="wrk-tab-label">
+        {item.label}
+        {item.badge !== undefined ? (
+          <Tag size="small" type="light" color="grey" style={{ marginLeft: 6 }}>
+            {item.badge}
+          </Tag>
+        ) : null}
+      </span>
+    ),
+  }))
   return (
-    <div className="tabs" role="tablist">
-      {items.map((it) => (
-        <button
-          key={it.key}
-          type="button"
-          role="tab"
-          aria-selected={value === it.key}
-          className={`tab ${value === it.key ? 'active' : ''}`}
-          onClick={() => onChange(it.key)}
-        >
-          {it.label}
-          {it.badge !== undefined ? <span className="tab-badge">{it.badge}</span> : null}
-        </button>
-      ))}
-    </div>
+    <SemiTabs
+      type="line"
+      activeKey={value}
+      tabList={tabList}
+      onChange={(key) => onChange(key as T)}
+    />
   )
 }

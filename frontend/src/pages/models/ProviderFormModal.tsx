@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Checkbox } from '@douyinfe/semi-ui'
 import { useToast } from '../../auth'
 import { settingsApi } from '../../api'
 import type { Provider, ProviderProtocol } from '../../types'
@@ -266,15 +267,9 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             autoComplete="new-password"
           />
         </Field>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            className="checkbox"
-            checked={pEnabled}
-            onChange={(e) => setPEnabled(e.target.checked)}
-          />
+        <Checkbox checked={pEnabled} onChange={(e) => setPEnabled(Boolean(e.target.checked))}>
           启用该供应商
-        </label>
+        </Checkbox>
         {providerModal !== 'create' && providerModal?.has_key ? (
           <div style={{ marginTop: 12 }}>
             <button type="button" className="btn-link danger" onClick={() => setClearKeyOpen(true)}>

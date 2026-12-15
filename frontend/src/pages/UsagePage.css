@@ -151,9 +151,8 @@ svg polyline.usage-chart-calls { fill: none; stroke: var(--usage-series-calls); 
 /* ---------------------------------------------------------------- 来源 / 核心表 */
 .usage-breakdown .card-head { align-items: baseline; flex-wrap: wrap; }
 .usage-breakdown .table-wrap { border: 0; border-radius: 0; }
-.table.usage-numeric th, .table.usage-numeric td { text-align: right; font-variant-numeric: tabular-nums; }
-.table.usage-numeric th:first-child,
-.table.usage-numeric td:first-child { text-align: left; white-space: nowrap; }
+.usage-numeric-table .semi-table-row-cell { font-variant-numeric: tabular-nums; }
+.usage-numeric-table .semi-table-row-cell:first-child { white-space: nowrap; }
 
 /* ---------------------------------------------------------------- 口径说明 */
 .usage-notes { margin: 0; padding: 2px 2px 4px; color: var(--c-text-muted); font-size: 12.5px; line-height: 1.7; }

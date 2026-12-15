@@ -106,6 +106,9 @@ export function applyTheme(resolved: ResolvedTheme): void {
   root.style.colorScheme = resolved
   // 只有深色需要提前刷文档底色（浅色由 body 的画布画，保持改动前的样子）
   root.style.backgroundColor = resolved === 'dark' ? THEME_DARK_DOC_BACKGROUND : ''
+  // Semi 的暗色约定：令牌挂在 body[theme-mode='dark'] 上，与本项目的
+  // html[data-theme] 并存；两处都由这里统一落地，避免组件库和旧样式各走一套。
+  if (document.body) document.body.setAttribute('theme-mode', resolved)
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', THEME_CHROME_BACKGROUND[resolved])
 }

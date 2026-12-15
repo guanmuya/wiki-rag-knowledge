@@ -1,0 +1,461 @@
+/* =========================================================================
+   Semi Design 接入层
+
+   设计口径（2026-12）：
+   - 组件外观以 Semi 默认设计为准，只把主色/链接色替换成企业知识库的品牌蓝
+     #2563d6，并同步深色档的实色版本（深色下亮蓝当实底白字对比度不够）。
+   - 深浅色由 <body theme-mode="dark"> 切换，这是 Semi 自己的暗色约定；
+     本项目的 html[data-theme] 继续服务旧布局样式，两套选择器同时存在。
+   - 这里只做「令牌映射 + 少量排版补丁」，不再复制整套组件样式。
+   ========================================================================= */
+
+/* 浅色：品牌主色替换 Semi 默认蓝 */
+:root,
+body {
+  --semi-color-primary: #2563d6;
+  --semi-color-primary-hover: #1d4fb0;
+  --semi-color-primary-active: #17408f;
+  --semi-color-primary-disabled: #a9c2ef;
+  --semi-color-primary-light-default: #eef4ff;
+  --semi-color-primary-light-hover: #e3edff;
+  --semi-color-primary-light-active: #d6e4fd;
+  --semi-color-link: #2563d6;
+  --semi-color-link-hover: #1d4fb0;
+  --semi-color-link-active: #17408f;
+  --semi-color-link-visited: #2563d6;
+  --semi-color-focus-border: #2563d6;
+}
+
+/* 深色：Semi 的暗色令牌挂在 body[theme-mode='dark'] 上，这里用同权重覆盖 */
+body[theme-mode='dark'] {
+  --semi-color-primary: #3f6fd8;
+  --semi-color-primary-hover: #4d7ee6;
+  --semi-color-primary-active: #3562c4;
+  --semi-color-primary-disabled: rgba(63, 111, 216, 0.4);
+  --semi-color-primary-light-default: rgba(63, 111, 216, 0.24);
+  --semi-color-primary-light-hover: rgba(63, 111, 216, 0.32);
+  --semi-color-primary-light-active: rgba(63, 111, 216, 0.4);
+  --semi-color-link: #6ea3ff;
+  --semi-color-link-hover: #8ab6ff;
+  --semi-color-link-active: #5a92f0;
+  --semi-color-link-visited: #6ea3ff;
+  --semi-color-focus-border: #6ea3ff;
+}
+
+/* 共享表单字段：label / 提示 / 错误统一走 Semi 的排版令牌 */
+.wrk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.wrk-field > .wrk-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--semi-color-text-0);
+}
+
+.wrk-field .wrk-field-req {
+  color: var(--semi-color-danger);
+}
+
+.wrk-field .wrk-field-hint,
+.wrk-field .wrk-field-error {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wrk-field .wrk-field-hint {
+  color: var(--semi-color-text-2);
+}
+
+.wrk-field .wrk-field-error {
+  color: var(--semi-color-danger);
+}
+
+/* 页面里的旧错误条改成 Semi Banner 的观感，避免和组件库两套风格打架 */
+.login-error {
+  border: 1px solid var(--semi-color-danger-light-default);
+  background: var(--semi-color-danger-light-default);
+  color: var(--semi-color-danger);
+  border-radius: var(--semi-border-radius-medium);
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+/* Semi Tag 用作状态徽标时不要撑高表格行 */
+.semi-tag.wrk-badge {
+  margin: 0;
+  vertical-align: middle;
+}
+
+/* 让表单里的半宽控件能跟随栅格 */
+.wrk-field .semi-select,
+.wrk-field .semi-input-wrapper,
+.wrk-field .semi-input-textarea-wrapper {
+  width: 100%;
+}
+
+/* 旧版块级按钮 .full 在 Semi Button 上仍然生效，这里补一下例外 */
+.semi-button.full {
+  width: 100%;
+}
+
+/* 模型高级参数：旧的 .params-textarea 是写给原生 textarea 的，
+   现在 className 落在 Semi 的 wrapper 上，把旧描边/内边距让给 Semi，只保留等宽排版 */
+.params-textarea.semi-input-textarea-wrapper {
+  width: 100%;
+  min-height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.params-textarea .semi-input-textarea {
+  min-height: 110px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* =========================================================================
+   旧布局向 Semi 靠拢
+
+   页面骨架（侧栏、面板、页面标题）仍沿用现有结构，但表面、描边、圆角、
+   表格与文字层级改用 Semi 的令牌。这样尚未逐个换成 Semi 组件的容器
+   也会自动跟随深浅色和品牌主色，不会出现「Semi 控件 + 旧皮肤」的割裂。
+   ========================================================================= */
+
+.card,
+.kb-card {
+  background: var(--semi-color-bg-2);
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-large);
+  box-shadow: none;
+}
+
+.card-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--semi-color-border);
+}
+
+.card-body {
+  padding: 20px;
+}
+
+.card-pad {
+  padding: 20px;
+}
+
+.page-head {
+  margin-bottom: 16px;
+}
+
+.page-head h1 {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--semi-color-text-0);
+  letter-spacing: -0.01em;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--semi-color-text-0);
+}
+
+/* 旧表格：对齐 Semi Table 的表头底色、行高与分隔线 */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.table th {
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-1);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--semi-color-border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--semi-color-border);
+  color: var(--semi-color-text-0);
+  vertical-align: top;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table tbody tr:hover td {
+  background: var(--semi-color-fill-0);
+}
+
+.table .actions,
+.table-actions {
+  white-space: nowrap;
+}
+
+.table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 未迁移的 raw button / Link 也保持 Semi 的按钮节奏 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--semi-border-radius-medium);
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-0);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.btn:hover {
+  background: var(--semi-color-fill-1);
+  color: var(--semi-color-text-0);
+  text-decoration: none;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.btn-sm {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.btn-primary {
+  background: var(--semi-color-primary);
+  color: var(--c-on-accent);
+}
+
+.btn-primary:hover {
+  background: var(--semi-color-primary-hover);
+  color: var(--c-on-accent);
+}
+
+.btn-danger {
+  background: var(--semi-color-danger);
+  color: var(--c-on-accent);
+}
+
+.btn-danger:hover {
+  background: var(--semi-color-danger-hover);
+  color: var(--c-on-accent);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--semi-color-text-1);
+}
+
+.btn-ghost:hover {
+  background: var(--semi-color-fill-0);
+}
+
+.btn-link,
+.wrk-link-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--semi-border-radius-small);
+  background: transparent;
+  color: var(--semi-color-link);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-link:hover,
+.wrk-link-danger:hover {
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-link-hover);
+  text-decoration: none;
+}
+
+.btn-link.danger,
+.wrk-link-danger {
+  color: var(--semi-color-danger);
+}
+
+.btn-link.danger:hover,
+.wrk-link-danger:hover {
+  color: var(--semi-color-danger-hover);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--semi-border-radius-small);
+  background: transparent;
+  color: var(--semi-color-text-1);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-0);
+}
+
+/* 旧表单里残留的 .input 也按 Semi 输入框画 */
+.input {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--semi-border-radius-medium);
+  background: var(--c-surface-raised);
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 22px;
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 2px var(--c-primary-soft-strong);
+}
+
+.textarea {
+  min-height: 72px;
+  padding: 8px 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+/* 旧字段标签 */
+.field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--semi-color-text-0);
+}
+
+.field-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+}
+
+.field-error {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--semi-color-danger);
+}
+
+/* 知识库卡片与指标条 */
+.kb-grid {
+  gap: 16px;
+}
+
+.kb-card {
+  padding: 18px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.kb-card:hover {
+  border-color: var(--semi-color-primary-light-active);
+  box-shadow: var(--semi-shadow-elevated);
+}
+
+.kb-stats {
+  background: var(--semi-color-fill-0);
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+}
+
+.stat-value {
+  color: var(--semi-color-text-0);
+}
+
+.stat-label {
+  color: var(--semi-color-text-2);
+}
+
+/* 检索页的知识库选择药丸 */
+.kb-pick {
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background: var(--semi-color-bg-2);
+  color: var(--semi-color-text-1);
+}
+
+.kb-pick.on {
+  border-color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+  color: var(--semi-color-primary);
+}
+
+/* 授权行 */
+.grant-row {
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background: var(--semi-color-bg-2);
+}
+
+.grant-row.on {
+  border-color: var(--semi-color-primary-light-active);
+  background: var(--semi-color-primary-light-default);
+}
+
+/* 视图切换里的图标与文字 */
+.wrk-view-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 侧栏选中态使用品牌主色 */
+.nav-item.active {
+  background: var(--semi-color-primary-light-default);
+  color: var(--semi-color-primary);
+}
+
+.nav-item.active .nav-icon {
+  color: var(--semi-color-primary);
+}
+
+/* Semi 的 Tag 放在表格/页头里不要被旧行高拉高 */
+.semi-tag {
+  line-height: 20px;
+}

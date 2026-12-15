@@ -1,12 +1,13 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { Avatar, Button as SemiButton, Tag } from '@douyinfe/semi-ui'
+import { IconClose, IconExit, IconMenu } from '@douyinfe/semi-icons'
 import { useAuth } from '../auth'
 import { isDesktop, metaApi, setupApi } from '../api'
 import OfflineBanner from './OfflineBanner'
 import LockBanner from './LockBanner'
 import ErrorBoundary from './ErrorBoundary'
 import ThemeSwitch from './ThemeSwitch'
-import { IconClose, IconLogout, IconMenu } from './icons'
 
 interface NavItem {
   to: string
@@ -265,7 +266,7 @@ export default function Layout() {
             aria-label="关闭导航菜单"
             onClick={closeMobileMenu}
           >
-            <IconClose size={16} />
+            <IconClose size="small" />
           </button>
         </div>
 
@@ -297,20 +298,23 @@ export default function Layout() {
           {/* 当前用户是一张小白卡，退出放在卡片右侧：和「我是谁」放在一起，
               不再单独占一整行按钮。 */}
           <div className="user-chip">
-            <div className="avatar">{initials(user?.display_name || user?.username || '?')}</div>
+            <Avatar size="small" className="wrk-avatar">
+              {initials(user?.display_name || user?.username || '?')}
+            </Avatar>
             <div className="user-meta">
               <strong>{user?.display_name || user?.username}</strong>
               <span>{isAdmin ? '管理员' : '普通员工'}</span>
             </div>
-            <button
-              type="button"
-              className="icon-btn user-logout"
+            <SemiButton
+              className="user-logout"
+              theme="borderless"
+              type="tertiary"
+              size="small"
+              icon={<IconExit />}
               aria-label="退出登录"
               title="退出登录"
               onClick={handleLogout}
-            >
-              <IconLogout size={16} />
-            </button>
+            />
           </div>
           {appInfo && (
             <button
@@ -336,7 +340,7 @@ export default function Layout() {
             aria-controls="primary-navigation"
             aria-expanded={mobileOpen}
           >
-            <IconMenu size={18} />
+            <IconMenu size="default" />
           </button>
           <div className="breadcrumb">
             <span>{orgName || '企业知识库'}</span>
@@ -345,7 +349,7 @@ export default function Layout() {
           </div>
           <div className="topbar-right">
             <span className="topbar-user">{user?.display_name || user?.username}</span>
-            <span className="badge badge-muted">{isAdmin ? '管理员' : '员工'}</span>
+            <Tag size="small" color="grey">{isAdmin ? '管理员' : '员工'}</Tag>
           </div>
         </header>
         <main className={isFlush ? 'content content-flush' : 'content'}>

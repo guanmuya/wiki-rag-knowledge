@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Checkbox, Table } from '@douyinfe/semi-ui'
 import { useToast } from '../../auth'
 import { settingsApi } from '../../api'
 import type { ModelPurpose, Provider } from '../../types'
@@ -137,6 +138,51 @@ export function DiscoverModal({ discover }: { discover: Discover }) {
     doImport,
   } = discover
 
+  const columns = [
+    {
+      title: '',
+      dataIndex: 'checked',
+      width: 40,
+      render: (_: unknown, row: DiscoverRow) => (
+        <Checkbox
+          checked={row.checked}
+          onChange={() => toggleDiscoverRow(row.model)}
+          aria-label={`选择 ${row.model}`}
+        />
+      ),
+    },
+    {
+      title: '模型',
+      dataIndex: 'model',
+      render: (_: unknown, row: DiscoverRow) => (
+        <div>
+          <div className="mono small">{row.model}</div>
+          {row.label && row.label !== row.model ? (
+            <div className="tiny muted">{row.label}</div>
+          ) : null}
+          {row.already_imported ? <div className="tiny muted">已存在同用途配置</div> : null}
+        </div>
+      ),
+    },
+    {
+      title: '用途',
+      dataIndex: 'purpose',
+      width: 150,
+      render: (_: unknown, row: DiscoverRow) => (
+        <Select
+          value={row.purpose}
+          onChange={(e) => setDiscoverPurpose(row.model, e.target.value as ModelPurpose)}
+          aria-label={`${row.model} 的用途`}
+          style={{ minWidth: 120 }}
+        >
+          <option value="llm">对话 llm</option>
+          <option value="embedding">向量 embedding</option>
+          <option value="vision">视觉 vision</option>
+        </Select>
+      ),
+    },
+  ]
+
   return (
     <Modal
       open={Boolean(discoverTarget)}
@@ -198,70 +244,23 @@ export function DiscoverModal({ discover }: { discover: Discover }) {
                 未设默认模型的用途，导入的模型会被直接采用。
               </p>
               <div className="row" style={{ gap: 10, marginBottom: 8 }}>
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() => toggleDiscoverAll(true)}
-                >
+                <Button size="sm" variant="ghost" onClick={() => toggleDiscoverAll(true)}>
                   全选
-                </button>
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() => toggleDiscoverAll(false)}
-                >
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => toggleDiscoverAll(false)}>
                   全不选
-                </button>
+                </Button>
                 <span className="spacer" />
                 <span className="tiny muted">共 {discoverRows.length} 个</span>
               </div>
-              <div className="table-wrap table-wrap--scroll" style={{ maxHeight: 380 }}>
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: 40 }} />
-                      <th>模型</th>
-                      <th style={{ width: 150 }}>用途</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {discoverRows.map((r) => (
-                      <tr key={r.model}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={r.checked}
-                            onChange={() => toggleDiscoverRow(r.model)}
-                            aria-label={`选择 ${r.model}`}
-                          />
-                        </td>
-                        <td>
-                          <div className="mono small">{r.model}</div>
-                          {r.label && r.label !== r.model ? (
-                            <div className="tiny muted">{r.label}</div>
-                          ) : null}
-                          {r.already_imported ? (
-                            <div className="tiny muted">已存在同用途配置</div>
-                          ) : null}
-                        </td>
-                        <td>
-                          <Select
-                            value={r.purpose}
-                            onChange={(e) =>
-                              setDiscoverPurpose(r.model, e.target.value as ModelPurpose)
-                            }
-                            aria-label={`${r.model} 的用途`}
-                            style={{ minWidth: 120 }}
-                          >
-                            <option value="llm">对话 llm</option>
-                            <option value="embedding">向量 embedding</option>
-                            <option value="vision">视觉 vision</option>
-                          </Select>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div style={{ maxHeight: 380, overflow: 'auto' }}>
+                <Table
+                  rowKey="model"
+                  size="small"
+                  pagination={false}
+                  columns={columns as never}
+                  dataSource={discoverRows}
+                />
               </div>
             </>
           )}
