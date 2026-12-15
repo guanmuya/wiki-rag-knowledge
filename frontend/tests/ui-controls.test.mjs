@@ -56,15 +56,16 @@ function hasClass(classNameValue, name) {
 }
 
 describe('表单控件口径', () => {
-  test('原生 <select> 只允许出现在共享组件 ui.tsx 里', () => {
+  test('全站不再出现原生 <select>，下拉框统一走 Semi Select', () => {
     const offenders = []
     for (const file of srcFiles()) {
       if (/<select\b/.test(source(file))) offenders.push(label(file))
     }
-    assert.deepEqual(
-      offenders,
-      ['src/components/ui.tsx'],
-      '全站下拉框必须走共享组件 Select（src/components/ui.tsx），否则又会出现浏览器默认外观',
+    assert.deepEqual(offenders, [], '全站下拉框必须走共享组件 Select（底层是 Semi Select），不再使用浏览器默认外观')
+    assert.match(
+      source(UI),
+      /SemiSelect/,
+      '共享组件 Select 应渲染 @douyinfe/semi-ui 的 Select，而不是原生 <select>',
     )
   })
 
@@ -121,7 +122,7 @@ describe('表单控件口径', () => {
     assert.match(groups, /本地配置 \{models\.length\} 个/, '本地配置数仍需保留，避免误解为配置丢失')
     assert.match(groups, /当前可用未知/, '分组计数缺失时必须显示未知')
     assert.match(groups, /疑似下线/, '模型表应能区分疑似下线状态')
-    assert.match(providers, /<th>当前可用<\/th>/, '供应商行应显示当前可用数')
+    assert.match(providers, /当前可用/, '供应商行应显示当前可用数')
     assert.match(providers, /探测模型/, '探测模型入口必须保留')
     assert.match(css, /\.model-table col\.model-col-availability\s*\{/, '可用状态列应纳入固定布局')
   })

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Table } from '@douyinfe/semi-ui'
 import { version as packageVersion } from '../../package.json'
 import { getApiBase, isDesktop, metaApi, probeBackend } from '../api'
 import { useAuth } from '../auth'
@@ -7,7 +8,7 @@ import type { DesktopInfo, MetaInfo, OpenPathKind } from '../types'
 import { Badge, Button, ConfirmDialog, ErrorState, SkeletonLines, Spinner } from '../components/ui'
 import UpdateCard from '../components/UpdateCard'
 import { errorText, formatMs } from '../utils'
-import { PROJECT_LICENSE, THIRD_PARTY_NOTICES } from './aboutInfo'
+import { PROJECT_LICENSE, THIRD_PARTY_NOTICES, type ThirdPartyNotice } from './aboutInfo'
 import { LOG_EMPTY, LOG_READ_FAILED } from '../shared/messages'
 import { IconAlert, IconClock } from '../components/icons'
 
@@ -26,6 +27,22 @@ interface ProbeResult {
  * （`types.ts` 的 `OpenPathKind`；三个值都由 `pnpm check:contract` 比对锁定）。
  */
 type OpenKind = OpenPathKind
+
+const noticeColumns = [
+  {
+    title: '组件',
+    dataIndex: 'name',
+    render: (_: unknown, notice: ThirdPartyNotice) => <span className="mono">{notice.name}</span>,
+  },
+  { title: '许可证', dataIndex: 'license' },
+  {
+    title: '用途',
+    dataIndex: 'purpose',
+    render: (_: unknown, notice: ThirdPartyNotice) => (
+      <span className="muted small">{notice.purpose}</span>
+    ),
+  },
+]
 
 export default function AboutPage() {
   const { user, isAdmin } = useAuth()
@@ -592,25 +609,14 @@ export default function AboutPage() {
                 </dd>
               </dl>
               {noticesOpen ? (
-                <div className="table-wrap" style={{ marginTop: 10 }}>
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>组件</th>
-                        <th>许可证</th>
-                        <th>用途</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {THIRD_PARTY_NOTICES.map((n) => (
-                        <tr key={n.name}>
-                          <td className="mono">{n.name}</td>
-                          <td>{n.license}</td>
-                          <td className="muted small">{n.purpose}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div style={{ marginTop: 10 }}>
+                  <Table
+                    rowKey="name"
+                    size="small"
+                    pagination={false}
+                    columns={noticeColumns as never}
+                    dataSource={THIRD_PARTY_NOTICES}
+                  />
                 </div>
               ) : (
                 <div className="tiny muted">

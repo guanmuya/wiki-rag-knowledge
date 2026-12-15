@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Table } from '@douyinfe/semi-ui'
 import { docApi, taskApi } from '../api'
 import type { ChunkPreview, DocumentItem, KnowledgeBase, Task } from '../types'
 import {
@@ -318,6 +319,127 @@ export default function DocumentsTab({
 
   const chunkPages = Math.max(1, Math.ceil(chunkTotal / 10))
 
+  const latestOf = (doc: DocumentItem) => doc.latest_version ?? doc.current_version
+
+  const columns = [
+    {
+      title: '文件名',
+      dataIndex: 'filename',
+      render: (_: unknown, doc: DocumentItem) => {
+        const latest = latestOf(doc)
+        const detail =
+          latest?.status_detail || (latest?.status === 'success' ? '' : doc.status_detail)
+        return (
+          <div>
+            <div className="truncate strong" style={{ maxWidth: 360 }} title={doc.filename}>
+              {doc.filename}
+            </div>
+            {detail ? (
+              <div className="tiny muted truncate" style={{ maxWidth: 360 }} title={detail}>
+                {detail}
+              </div>
+            ) : null}
+          </div>
+        )
+      },
+    },
+    {
+      title: '版本',
+      dataIndex: 'version',
+      render: (_: unknown, doc: DocumentItem) => {
+        const latest = latestOf(doc)
+        return <span className="nowrap">{latest ? `v${latest.version_no}` : '—'}</span>
+      },
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      render: (_: unknown, doc: DocumentItem) => {
+        const latest = latestOf(doc)
+        const status = latest?.status ?? doc.status
+        return (
+          <Badge tone={taskStatusClass(status)}>
+            {kbStatusLabel(status, latest?.status_label ?? doc.status_label)}
+          </Badge>
+        )
+      },
+    },
+    {
+      title: '分块',
+      dataIndex: 'chunk_count',
+      render: (_: unknown, doc: DocumentItem) =>
+        formatNumber(doc.current_version?.chunk_count),
+    },
+    {
+      title: '大小',
+      dataIndex: 'size_bytes',
+      render: (_: unknown, doc: DocumentItem) => (
+        <span className="muted nowrap">{formatBytes(doc.size_bytes)}</span>
+      ),
+    },
+    {
+      title: '上传时间',
+      dataIndex: 'created_at',
+      render: (_: unknown, doc: DocumentItem) => (
+        <span className="muted small nowrap">{formatTime(doc.created_at)}</span>
+      ),
+    },
+    {
+      title: '',
+      dataIndex: 'actions',
+      render: (_: unknown, doc: DocumentItem) => {
+        const latest = latestOf(doc)
+        return (
+          <div className="table-actions">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void doDownload(doc, doc.current_version?.id ?? latest?.id)}
+            >
+              下载
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void openChunks(doc)}>
+              分块预览
+            </Button>
+            {canManage && docRetryable(doc) ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={retryingDoc === doc.id}
+                title="重新排队解析这份文档（复用同一条任务记录）"
+                onClick={() => void retryDocument(doc)}
+              >
+                {retryingDoc === doc.id ? '提交中…' : '重试'}
+              </Button>
+            ) : null}
+            {canManage ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setVersionDoc(doc)
+                    setVersionFile(null)
+                  }}
+                >
+                  上传新版本
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="wrk-link-danger"
+                  onClick={() => setDeleting(doc)}
+                >
+                  删除
+                </Button>
+              </>
+            ) : null}
+          </div>
+        )
+      },
+    },
+  ]
+
   return (
     <>
       {canManage ? (
@@ -456,105 +578,13 @@ export default function DocumentsTab({
                   </div>
                 </div>
               ) : null}
-              <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>文件名</th>
-                    <th>版本</th>
-                    <th>状态</th>
-                    <th>分块</th>
-                    <th>大小</th>
-                    <th>上传时间</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {docs.map((doc) => {
-                    // 状态以「最新上传的版本」为准：current_version 是已生效的那一版，
-                    // 新版本还在解析或已失败时它仍是旧的，只看它会出现
-                    // 「任务失败、文档却显示成功」的矛盾。
-                    const latest = doc.latest_version ?? doc.current_version
-                    const status = latest?.status ?? doc.status
-                    // 最新版本已经成功时，不再展示文档行上遗留的旧失败说明
-                    const detail =
-                      latest?.status_detail ||
-                      (latest?.status === 'success' ? '' : doc.status_detail)
-                    return (
-                    <tr key={doc.id}>
-                      <td>
-                        <div className="truncate strong" style={{ maxWidth: 360 }} title={doc.filename}>
-                          {doc.filename}
-                        </div>
-                        {detail ? (
-                          <div className="tiny muted truncate" style={{ maxWidth: 360 }} title={detail}>
-                            {detail}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="nowrap">
-                        {latest ? `v${latest.version_no}` : '—'}
-                      </td>
-                      <td>
-                        <Badge tone={taskStatusClass(status)}>
-                          {kbStatusLabel(status, latest?.status_label ?? doc.status_label)}
-                        </Badge>
-                      </td>
-                      <td>{formatNumber(doc.current_version?.chunk_count)}</td>
-                      <td className="muted nowrap">{formatBytes(doc.size_bytes)}</td>
-                      <td className="muted small nowrap">{formatTime(doc.created_at)}</td>
-                      <td className="actions">
-                        <div className="table-actions">
-                          <button
-                            type="button"
-                            className="btn-link"
-                            onClick={() => void doDownload(doc, doc.current_version?.id ?? latest?.id)}
-                          >
-                            下载
-                          </button>
-                          <button type="button" className="btn-link" onClick={() => void openChunks(doc)}>
-                            分块预览
-                          </button>
-                          {canManage && docRetryable(doc) ? (
-                            <button
-                              type="button"
-                              className="btn-link"
-                              disabled={retryingDoc === doc.id}
-                              title="重新排队解析这份文档（复用同一条任务记录）"
-                              onClick={() => void retryDocument(doc)}
-                            >
-                              {retryingDoc === doc.id ? '提交中…' : '重试'}
-                            </button>
-                          ) : null}
-                          {canManage ? (
-                            <>
-                              <button
-                                type="button"
-                                className="btn-link"
-                                onClick={() => {
-                                  setVersionDoc(doc)
-                                  setVersionFile(null)
-                                }}
-                              >
-                                上传新版本
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-link danger"
-                                onClick={() => setDeleting(doc)}
-                              >
-                                删除
-                              </button>
-                            </>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+              <Table
+                rowKey="id"
+                size="small"
+                pagination={false}
+                columns={columns as never}
+                dataSource={docs}
+              />
             </>
           )}
         </div>

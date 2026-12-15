@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Table } from '@douyinfe/semi-ui'
 import type { UsageSummary, UsageTotals } from '../../api'
 import { formatNumber } from '../../utils'
 import { formatAmount } from './format'
@@ -56,6 +57,27 @@ function emptyText(metric: Metric, all: boolean): string {
   if (metric === 'cost') return `${scope}没有可估算的金额`
   if (metric === 'calls') return `${scope}没有调用记录`
   return `${scope}没有已记录的 Token`
+}
+
+function dailyColumns(currency: string) {
+  const numeric = (title: string, value: (point: Point) => string) => ({
+    title,
+    align: 'right' as const,
+    render: (_: unknown, point: Point) => value(point),
+  })
+  return [
+    {
+      title: '日期',
+      dataIndex: 'date',
+      render: (_: unknown, point: Point) => <span className="strong">{point.date}</span>,
+    },
+    numeric('调用与操作', (point) => formatNumber(point.calls)),
+    numeric('输入', (point) => formatNumber(point.prompt_tokens)),
+    numeric('输出', (point) => formatNumber(point.completion_tokens)),
+    numeric('向量', (point) => formatNumber(point.embed_tokens)),
+    numeric('Token 合计', (point) => formatNumber(point.total_tokens)),
+    numeric('估算费用', (point) => formatAmount(point.cost.amount, currency)),
+  ]
 }
 
 export default function UsageTrend({ data }: { data: UsageSummary }) {
@@ -286,32 +308,14 @@ export default function UsageTrend({ data }: { data: UsageSummary }) {
         <details className="usage-daily">
           <summary>查看每日数据（UTC）</summary>
           <div className="table-wrap table-wrap--scroll usage-daily-table">
-            <table className="table usage-numeric">
-              <thead>
-                <tr>
-                  <th>日期</th>
-                  <th>调用与操作</th>
-                  <th>输入</th>
-                  <th>输出</th>
-                  <th>向量</th>
-                  <th>Token 合计</th>
-                  <th>估算费用</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.daily.slice().reverse().map((point) => (
-                  <tr key={point.date}>
-                    <td className="strong">{point.date}</td>
-                    <td>{formatNumber(point.calls)}</td>
-                    <td>{formatNumber(point.prompt_tokens)}</td>
-                    <td>{formatNumber(point.completion_tokens)}</td>
-                    <td>{formatNumber(point.embed_tokens)}</td>
-                    <td>{formatNumber(point.total_tokens)}</td>
-                    <td>{formatAmount(point.cost.amount, currency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table
+              className="usage-numeric-table"
+              rowKey="date"
+              size="small"
+              pagination={false}
+              columns={dailyColumns(currency) as never}
+              dataSource={data.daily.slice().reverse()}
+            />
           </div>
         </details>
       )}

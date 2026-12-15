@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { usageApi, type UsageSummary } from '../api'
+import { Checkbox } from '@douyinfe/semi-ui'
 import { Button, ErrorState, LoadingBlock } from '../components/ui'
 import { errorText, usePolling } from '../utils'
 import UsageBreakdown from './usage/UsageBreakdown'
@@ -67,24 +68,22 @@ export default function UsagePage() {
         <div className="page-head-actions usage-actions">
           <div className="usage-segment" role="group" aria-label="选择统计时间范围">
             {PERIODS.map((option) => (
-              <button
-                type="button"
+              <Button
                 key={option.days}
-                className={period === option.days ? 'selected' : ''}
+                size="sm"
+                variant={period === option.days ? 'primary' : 'ghost'}
                 aria-pressed={period === option.days}
                 onClick={() => setPeriod(option.days)}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
           <label className="usage-auto">
-            <input
-              type="checkbox"
-              className="checkbox"
+            <Checkbox
               aria-label="每 60 秒自动刷新"
               checked={autoRefresh}
-              onChange={(event) => setAutoRefresh(event.target.checked)}
+              onChange={(event) => setAutoRefresh(Boolean(event.target.checked))}
             />
             每 60 秒自动刷新
           </label>
@@ -102,7 +101,7 @@ export default function UsagePage() {
       {error !== null && data ? (
         <p className="usage-refresh-error" role="alert">
           刷新失败：{errorText(error)}
-          <button type="button" className="btn-link" onClick={refresh}>重试</button>
+          <Button size="sm" variant="ghost" onClick={refresh}>重试</Button>
         </p>
       ) : null}
 

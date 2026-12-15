@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Table } from '@douyinfe/semi-ui'
 import { settingsApi } from '../../api'
 import type { AuditEntry } from '../../types'
 import { AUDIT_ACTION_LABEL } from '../../types'
@@ -71,6 +72,52 @@ export function AuditPanel({
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
 
+  const columns = [
+    {
+      title: '时间',
+      dataIndex: 'created_at',
+      width: 150,
+      render: (_: unknown, row: AuditEntry) => (
+        <span className="small muted nowrap">{formatTime(row.created_at)}</span>
+      ),
+    },
+    {
+      title: '用户',
+      dataIndex: 'username',
+      width: 140,
+      render: (_: unknown, row: AuditEntry) => (
+        <span className="small">{row.username || '—'}</span>
+      ),
+    },
+    {
+      title: '操作',
+      dataIndex: 'action',
+      width: 120,
+      render: (_: unknown, row: AuditEntry) => (
+        <Badge tone="muted">{AUDIT_ACTION_LABEL[row.action] ?? row.action}</Badge>
+      ),
+    },
+    {
+      title: '对象',
+      dataIndex: 'target',
+      width: 200,
+      render: (_: unknown, row: AuditEntry) => (
+        <span className="small truncate" style={{ maxWidth: 200 }} title={row.target}>
+          {row.target || '—'}
+        </span>
+      ),
+    },
+    {
+      title: '详情',
+      dataIndex: 'detail',
+      render: (_: unknown, row: AuditEntry) => (
+        <span className="small muted" style={{ wordBreak: 'break-word' }}>
+          {row.detail || '—'}
+        </span>
+      ),
+    },
+  ]
+
   return (
     <div className="card">
       <div className="card-head">
@@ -90,36 +137,13 @@ export function AuditPanel({
             hint="登录、上传、授权与模型改动都会记录在这里。"
           />
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th style={{ width: 150 }}>时间</th>
-                  <th style={{ width: 140 }}>用户</th>
-                  <th style={{ width: 120 }}>操作</th>
-                  <th style={{ width: 200 }}>对象</th>
-                  <th>详情</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((row) => (
-                  <tr key={row.id}>
-                    <td className="small muted nowrap">{formatTime(row.created_at)}</td>
-                    <td className="small">{row.username || '—'}</td>
-                    <td>
-                      <Badge tone="muted">{AUDIT_ACTION_LABEL[row.action] ?? row.action}</Badge>
-                    </td>
-                    <td className="small truncate" style={{ maxWidth: 200 }} title={row.target}>
-                      {row.target || '—'}
-                    </td>
-                    <td className="small muted" style={{ wordBreak: 'break-word' }}>
-                      {row.detail || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={false}
+            columns={columns as never}
+            dataSource={items}
+          />
         )}
       </div>
       <div className="pager">

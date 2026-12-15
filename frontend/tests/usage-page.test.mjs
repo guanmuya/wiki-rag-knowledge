@@ -404,7 +404,7 @@ describe('管理员用量页（离线、可重复）', () => {
       assert.ok(costText.includes('$2.50'), `估算费用要按美元显示：${costText}`)
       assert.match(costText, /已计价 96 次 · 未计价 14 次/)
       // 徽标要单独查元素：卡片的标题「估算费用」本身就含「估算」二字。
-      const badges = await costCard.locator('.badge').allInnerTexts()
+      const badges = await costCard.locator('.wrk-badge').allInnerTexts()
       assert.ok(badges.includes('估算'), `费用卡要有「估算」徽标，实际是：${badges.join(' / ')}`)
       assert.ok(badges.includes('含未计价'), `有未计价记录时要有「含未计价」徽标，实际是：${badges.join(' / ')}`)
 

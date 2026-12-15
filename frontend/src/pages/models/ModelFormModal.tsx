@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { Checkbox } from '@douyinfe/semi-ui'
 import { useToast } from '../../auth'
 import { settingsApi } from '../../api'
 import type { ModelConfig, ModelPayload, ModelPurpose, Provider } from '../../types'
 import { errorText } from '../../utils'
 import { IconChevronDown, IconChevronRight } from '../../components/icons'
-import { Button, Field, Modal, Select, TextInput } from '../../components/ui'
+import { Button, Field, Modal, Select, TextArea, TextInput } from '../../components/ui'
 
 /** 模型新增/编辑弹窗的状态、参数 JSON 校验与保存逻辑。 */
 export function useModelForm({
@@ -269,8 +270,8 @@ export function ModelFormModal({
               透传给供应商的额外参数，例如 temperature、max_tokens、top_p、dimensions。
               留空或 {'{}'} 表示不设置。
             </div>
-            <textarea
-              className="input textarea code params-textarea"
+            <TextArea
+              className="params-textarea"
               aria-label="模型参数 JSON"
               value={mParams}
               onChange={(e) => {
@@ -314,24 +315,12 @@ export function ModelFormModal({
         ) : null}
       </div>
       <div className="row" style={{ gap: 18, marginTop: 4 }}>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            className="checkbox"
-            checked={mDefault}
-            onChange={(e) => setMDefault(e.target.checked)}
-          />
+        <Checkbox checked={mDefault} onChange={(e) => setMDefault(Boolean(e.target.checked))}>
           设为该用途默认模型
-        </label>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            className="checkbox"
-            checked={mEnabled}
-            onChange={(e) => setMEnabled(e.target.checked)}
-          />
+        </Checkbox>
+        <Checkbox checked={mEnabled} onChange={(e) => setMEnabled(Boolean(e.target.checked))}>
           启用
-        </label>
+        </Checkbox>
       </div>
     </Modal>
   )

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Table } from '@douyinfe/semi-ui'
 import { useToast } from '../auth'
 import { chatApi, kbApi } from '../api'
 import type { EvidenceItem, KbRoute, KnowledgeBase, RouteStats, SearchPreviewResponse } from '../types'
@@ -27,6 +28,13 @@ export default function SearchPage() {
   const [error, setError] = useState('')
   const [elapsed, setElapsed] = useState<number | null>(null)
   const [showContext, setShowContext] = useState(false)
+  const [expandedEvidence, setExpandedEvidence] = useState<string[]>([])
+
+  const toggleEvidence = (id: string) => {
+    setExpandedEvidence((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    )
+  }
 
   const loadKbs = useCallback(async () => {
     setKbsLoading(true)
@@ -75,6 +83,7 @@ export default function SearchPage() {
     try {
       const res = await chatApi.preview(selected, q)
       setResult(res)
+      setExpandedEvidence([])
       setElapsed(performance.now() - started)
       if (res.denied && res.denied.length > 0) {
         push(
@@ -102,6 +111,161 @@ export default function SearchPage() {
     const sum = evidence.reduce((acc, e) => acc + (e.coverage ?? 0), 0)
     return sum / evidence.length
   }, [evidence])
+
+  const routeColumns = [
+    {
+      title: '知识库',
+      dataIndex: 'kb_name',
+      render: (_: unknown, route: KbRoute) => <span className="strong">{route.kb_name}</span>,
+    },
+    {
+      title: '模式',
+      dataIndex: 'mode',
+      render: (_: unknown, route: KbRoute) => (
+        <Badge tone={route.mode === 'wiki' ? 'info' : 'muted'}>
+          {route.mode === 'wiki' ? 'Wiki' : '基础'}
+        </Badge>
+      ),
+    },
+    {
+      title: '命中通道',
+      dataIndex: 'used',
+      render: (_: unknown, route: KbRoute) => {
+        const tone = route.used === 'wiki' ? 'info' : route.used === 'chunk' ? 'success' : 'muted'
+        return <Badge tone={tone}>{routeUsedLabel(route.used)}</Badge>
+      },
+    },
+    {
+      title: '是否回退',
+      dataIndex: 'fallback',
+      render: (_: unknown, route: KbRoute) =>
+        route.fallback ? (
+          <Badge tone="warn">已回退</Badge>
+        ) : (
+          <span className="muted tiny">否</span>
+        ),
+    },
+    {
+      title: '关键词 / 向量 / Wiki 命中',
+      dataIndex: 'hits',
+      render: (_: unknown, route: KbRoute) => (
+        <span className="mono small">
+          {route.keyword_hits} / {route.vector_hits} / {route.wiki_hits}
+        </span>
+      ),
+    },
+    {
+      title: '决策原因',
+      dataIndex: 'reason',
+      render: (_: unknown, route: KbRoute) => (
+        <span className="small muted" style={{ wordBreak: 'break-word' }}>
+          {route.reason}
+        </span>
+      ),
+    },
+  ]
+
+  const evidenceColumns = [
+    {
+      title: '#',
+      dataIndex: 'rank',
+      width: 48,
+      render: (_: unknown, item: EvidenceItem) => <span className="mono small">{item.rank}</span>,
+    },
+    {
+      title: '知识库',
+      dataIndex: 'kb_name',
+      width: 130,
+      render: (_: unknown, item: EvidenceItem) => <span className="small">{item.kb_name}</span>,
+    },
+    {
+      title: '类型',
+      dataIndex: 'source_type',
+      width: 72,
+      render: (_: unknown, item: EvidenceItem) => (
+        <Badge tone={item.source_type === 'wiki' ? 'info' : 'muted'}>
+          {item.source_type === 'wiki' ? 'Wiki' : '分块'}
+        </Badge>
+      ),
+    },
+    {
+      title: '覆盖率',
+      dataIndex: 'coverage',
+      width: 84,
+      render: (_: unknown, item: EvidenceItem) => {
+        const coverage = item.coverage ?? 0
+        return (
+          <div title={`查询词覆盖率 ${(coverage * 100).toFixed(1)}%`}>
+            <span className="mono small">{coverage.toFixed(3)}</span>
+            <div className="coverage-bar" aria-hidden="true">
+              <div
+                className="coverage-bar-fill"
+                style={{ width: `${Math.max(0, Math.min(100, coverage * 100))}%` }}
+              />
+            </div>
+          </div>
+        )
+      },
+    },
+    {
+      title: '融合分',
+      dataIndex: 'score',
+      width: 84,
+      render: (_: unknown, item: EvidenceItem) => (
+        <span className="mono small">{item.score?.toFixed(4)}</span>
+      ),
+    },
+    {
+      title: '通道名次',
+      dataIndex: 'channels',
+      width: 140,
+      render: (_: unknown, item: EvidenceItem) => {
+        const channels = Object.entries(item.channels ?? {})
+        return (
+          <span className="mono tiny muted">
+            {channels.length === 0 ? '—' : channels.map(([k, v]) => `${k}:${v}`).join(' ')}
+          </span>
+        )
+      },
+    },
+    {
+      title: '来源 / 位置',
+      dataIndex: 'source',
+      render: (_: unknown, item: EvidenceItem) => {
+        const isWiki = item.source_type === 'wiki'
+        return (
+          <div className="small">
+            <div
+              className="truncate"
+              style={{ maxWidth: 420 }}
+              title={item.doc_name || item.page_title || ''}
+            >
+              {isWiki ? item.page_title || '（Wiki 页面）' : item.doc_name || '（未知文档）'}
+              {item.version_no ? <span className="muted"> v{item.version_no}</span> : null}
+            </div>
+            <div className="tiny muted">
+              {item.locator || '—'}
+              {item.heading ? ` · ${item.heading}` : ''}
+            </div>
+            <div className="row" style={{ gap: 10, marginTop: 4 }}>
+              <Button size="sm" variant="ghost" onClick={() => toggleEvidence(item.evidence_id)}>
+                {expandedEvidence.includes(item.evidence_id) ? '收起原文' : '查看原文'}
+              </Button>
+              {isWiki && item.page_slug ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => openWikiPage(item.kb_id, item.page_slug as string)}
+                >
+                  查看 Wiki 页面
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )
+      },
+    },
+  ]
 
   return (
     <>
@@ -251,25 +415,13 @@ export default function SearchPage() {
               {routes.length === 0 ? (
                 <EmptyState title="没有路由记录" />
               ) : (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>知识库</th>
-                        <th>模式</th>
-                        <th>命中通道</th>
-                        <th>是否回退</th>
-                        <th>关键词 / 向量 / Wiki 命中</th>
-                        <th>决策原因</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {routes.map((r) => (
-                        <RouteRow key={r.kb_id} route={r} />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Table
+                  rowKey="kb_id"
+                  size="small"
+                  pagination={false}
+                  columns={routeColumns as never}
+                  dataSource={routes}
+                />
               )}
             </div>
           </div>
@@ -292,26 +444,42 @@ export default function SearchPage() {
                   hint="换个说法，或确认所选知识库的文档已经索引完成。"
                 />
               ) : (
-                <div className="table-wrap">
-                  <table className="table evidence-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: 48 }}>#</th>
-                        <th style={{ width: 130 }}>知识库</th>
-                        <th style={{ width: 72 }}>类型</th>
-                        <th style={{ width: 84 }}>覆盖率</th>
-                        <th style={{ width: 84 }}>融合分</th>
-                        <th style={{ width: 140 }}>通道名次</th>
-                        <th>来源 / 位置</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {evidence.map((ev) => (
-                        <EvidenceRow key={ev.evidence_id} item={ev} onOpenWikiPage={openWikiPage} />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Table
+                  rowKey="evidence_id"
+                  size="small"
+                  pagination={false}
+                  columns={evidenceColumns as never}
+                  dataSource={evidence}
+                  hideExpandedColumn={false}
+                  expandedRowKeys={expandedEvidence}
+                  onExpand={(_expanded, record) => {
+                    if (record) toggleEvidence((record as EvidenceItem).evidence_id)
+                  }}
+                  expandedRowRender={(item?: EvidenceItem) =>
+                    !item ? null : (
+                    <div className="evidence-detail">
+                      <div className="evidence-quote" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                        {item.text}
+                      </div>
+                      {item.evidence && item.evidence.length > 0 ? (
+                        <div style={{ marginTop: 8 }}>
+                          <div className="tiny strong muted">原文依据</div>
+                          {item.evidence.map((e, i) => (
+                            <div key={i} className="evidence-quote" style={{ marginTop: 4 }}>
+                              <div className="tiny muted">
+                                {e.doc_name}
+                                {e.version_no ? ` v${e.version_no}` : ''}
+                                {e.locator ? ` · ${e.locator}` : ''}
+                              </div>
+                              {e.quote}
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                    )
+                  }
+                />
               )}
             </div>
           </div>
@@ -372,116 +540,3 @@ function StatsGrid({
   )
 }
 
-function RouteRow({ route }: { route: KbRoute }) {
-  const tone = route.used === 'wiki' ? 'info' : route.used === 'chunk' ? 'success' : 'muted'
-  return (
-    <tr>
-      <td className="strong">{route.kb_name}</td>
-      <td>
-        <Badge tone={route.mode === 'wiki' ? 'info' : 'muted'}>
-          {route.mode === 'wiki' ? 'Wiki' : '基础'}
-        </Badge>
-      </td>
-      <td>
-        <Badge tone={tone}>{routeUsedLabel(route.used)}</Badge>
-      </td>
-      <td>
-        {route.fallback ? <Badge tone="warn">已回退</Badge> : <span className="muted tiny">否</span>}
-      </td>
-      <td className="mono small">
-        {route.keyword_hits} / {route.vector_hits} / {route.wiki_hits}
-      </td>
-      <td className="small muted" style={{ wordBreak: 'break-word' }}>
-        {route.reason}
-      </td>
-    </tr>
-  )
-}
-
-function EvidenceRow({
-  item,
-  onOpenWikiPage,
-}: {
-  item: EvidenceItem
-  onOpenWikiPage: (kbId: number, slug: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const coverage = item.coverage ?? 0
-  const isWiki = item.source_type === 'wiki'
-  const channels = Object.entries(item.channels ?? {})
-
-  return (
-    <>
-      <tr>
-        <td className="mono small">{item.rank}</td>
-        <td className="small">{item.kb_name}</td>
-        <td>
-          <Badge tone={isWiki ? 'info' : 'muted'}>{isWiki ? 'Wiki' : '分块'}</Badge>
-        </td>
-        <td>
-          <div title={`查询词覆盖率 ${(coverage * 100).toFixed(1)}%`}>
-            <span className="mono small">{coverage.toFixed(3)}</span>
-            <div className="coverage-bar" aria-hidden="true">
-              <div className="coverage-bar-fill" style={{ width: `${Math.max(0, Math.min(100, coverage * 100))}%` }} />
-            </div>
-          </div>
-        </td>
-        <td className="mono small">{item.score?.toFixed(4)}</td>
-        <td className="mono tiny muted">
-          {channels.length === 0
-            ? '—'
-            : channels.map(([k, v]) => `${k}:${v}`).join(' ')}
-        </td>
-        <td className="small">
-          <div className="truncate" style={{ maxWidth: 420 }} title={item.doc_name || item.page_title || ''}>
-            {isWiki ? item.page_title || '（Wiki 页面）' : item.doc_name || '（未知文档）'}
-            {item.version_no ? <span className="muted"> v{item.version_no}</span> : null}
-          </div>
-          <div className="tiny muted">
-            {item.locator || '—'}
-            {item.heading ? ` · ${item.heading}` : ''}
-          </div>
-          <div className="row" style={{ gap: 10, marginTop: 4 }}>
-            <button type="button" className="btn-link" onClick={() => setOpen((v) => !v)}>
-              {open ? '收起原文' : '查看原文'}
-            </button>
-            {isWiki && item.page_slug ? (
-              <button
-                type="button"
-                className="btn-link"
-                onClick={() => onOpenWikiPage(item.kb_id, item.page_slug as string)}
-              >
-                查看 Wiki 页面
-              </button>
-            ) : null}
-          </div>
-        </td>
-      </tr>
-      {open ? (
-        <tr>
-          <td />
-          <td colSpan={6} style={{ background: 'var(--c-surface-alt)' }}>
-            <div className="evidence-quote" style={{ maxHeight: 260, overflowY: 'auto' }}>
-              {item.text}
-            </div>
-            {item.evidence && item.evidence.length > 0 ? (
-              <div style={{ marginTop: 8 }}>
-                <div className="tiny strong muted">原文依据</div>
-                {item.evidence.map((e, i) => (
-                  <div key={i} className="evidence-quote" style={{ marginTop: 4 }}>
-                    <div className="tiny muted">
-                      {e.doc_name}
-                      {e.version_no ? ` v${e.version_no}` : ''}
-                      {e.locator ? ` · ${e.locator}` : ''}
-                    </div>
-                    {e.quote}
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </td>
-        </tr>
-      ) : null}
-    </>
-  )
-}

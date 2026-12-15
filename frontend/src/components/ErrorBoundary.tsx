@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Button } from './ui'
 
 /**
  * 渲染期异常兜底（体检清单 P1-10）。
@@ -78,22 +79,16 @@ export default class ErrorBoundary extends Component<Props, State> {
           <p className="backend-down-msg">{description}</p>
 
           <div className="backend-down-actions">
-            <button type="button" className="btn btn-primary" onClick={this.reset}>
+            <Button variant="primary" onClick={this.reset}>
               重试
-            </button>
-            <button type="button" className="btn" onClick={this.goHome}>
-              回到首页
-            </button>
-            <button type="button" className="btn" onClick={this.reload}>
-              重新加载应用
-            </button>
-            <button
-              type="button"
-              className="btn"
+            </Button>
+            <Button onClick={this.goHome}>回到首页</Button>
+            <Button onClick={this.reload}>重新加载应用</Button>
+            <Button
               onClick={() => this.setState((prev) => ({ detailOpen: !prev.detailOpen }))}
             >
               {this.state.detailOpen ? '收起详情' : '查看详情'}
-            </button>
+            </Button>
           </div>
 
           {this.state.detailOpen ? (

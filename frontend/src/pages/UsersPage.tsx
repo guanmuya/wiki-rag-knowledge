@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox, Table } from '@douyinfe/semi-ui'
 import { useAuth, useToast } from '../auth'
 import { kbApi, usersApi } from '../api'
 import type { GrantLevel, KnowledgeBase, Role, User, UserStatus } from '../types'
@@ -213,6 +214,113 @@ export default function UsersPage() {
     setGrants((prev) => prev.map((g) => (g.kb_id === kbId ? { ...g, level } : g)))
   }
 
+  const columns = [
+    {
+      title: '用户名',
+      dataIndex: 'username',
+      render: (_: unknown, u: User) => (
+        <div>
+          <div className="strong">{u.username}</div>
+          {u.must_change_password ? (
+            <div className="tiny" style={{ color: 'var(--semi-color-warning)' }}>
+              待修改初始密码
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      title: '显示名',
+      dataIndex: 'display_name',
+      render: (_: unknown, u: User) => u.display_name || '—',
+    },
+    {
+      title: '角色',
+      dataIndex: 'role',
+      render: (_: unknown, u: User) => (
+        <Badge tone={u.role === 'admin' ? 'info' : 'muted'}>
+          {u.role_label ?? (u.role === 'admin' ? '管理员' : '普通员工')}
+        </Badge>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      render: (_: unknown, u: User) => (
+        <Badge tone={taskStatusClass(u.status)}>
+          {u.status_label ?? (u.status === 'active' ? '正常' : '已停用')}
+        </Badge>
+      ),
+    },
+    {
+      title: '授权知识库',
+      dataIndex: 'grants',
+      render: (_: unknown, u: User) =>
+        u.role === 'admin' ? (
+          <span className="small muted">全部（隐式 manage）</span>
+        ) : u.grants && u.grants.length > 0 ? (
+          <span className="small">
+            {u.grants.length} 个
+            <span className="tiny muted">
+              （
+              {u.grants
+                .slice(0, 2)
+                .map((g) => `${g.kb_name ?? `#${g.kb_id}`}:${g.level}`)
+                .join('、')}
+              {u.grants.length > 2 ? ' 等' : ''}
+              ）
+            </span>
+          </span>
+        ) : (
+          <span className="small muted">未授权</span>
+        ),
+    },
+    {
+      title: '最近登录',
+      dataIndex: 'last_login_at',
+      render: (_: unknown, u: User) => (
+        <span className="small muted nowrap">{formatTime(u.last_login_at)}</span>
+      ),
+    },
+    {
+      title: '',
+      dataIndex: 'actions',
+      render: (_: unknown, u: User) => (
+        <div className="table-actions">
+          <Button size="sm" variant="ghost" onClick={() => openEdit(u)}>
+            编辑
+          </Button>
+          {u.role !== 'admin' ? (
+            <Button size="sm" variant="ghost" onClick={() => openGrants(u)}>
+              授权
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setResetTarget(u)
+              setResetPwd('')
+              setResetError('')
+            }}
+          >
+            重置密码
+          </Button>
+          {u.status === 'active' && u.id !== me?.id ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="wrk-link-danger"
+              onClick={() => setDisableTarget(u)}
+            >
+              停用
+            </Button>
+          ) : null}
+        </div>
+      ),
+    },
+  ]
+
   return (
     <>
       <div className="page-head">
@@ -240,99 +348,13 @@ export default function UsersPage() {
         ) : users.length === 0 ? (
           <EmptyState title="暂无用户" hint="点击右上角「新建用户」创建第一个员工账号。" />
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>用户名</th>
-                  <th>显示名</th>
-                  <th>角色</th>
-                  <th>状态</th>
-                  <th>授权知识库</th>
-                  <th>最近登录</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td>
-                      <div className="strong">{u.username}</div>
-                      {u.must_change_password ? (
-                        <div className="tiny" style={{ color: 'var(--c-warn)' }}>
-                          待修改初始密码
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>{u.display_name || '—'}</td>
-                    <td>
-                      <Badge tone={u.role === 'admin' ? 'info' : 'muted'}>
-                        {u.role_label ?? (u.role === 'admin' ? '管理员' : '普通员工')}
-                      </Badge>
-                    </td>
-                    <td>
-                      <Badge tone={taskStatusClass(u.status)}>
-                        {u.status_label ?? (u.status === 'active' ? '正常' : '已停用')}
-                      </Badge>
-                    </td>
-                    <td>
-                      {u.role === 'admin' ? (
-                        <span className="small muted">全部（隐式 manage）</span>
-                      ) : u.grants && u.grants.length > 0 ? (
-                        <span className="small">
-                          {u.grants.length} 个
-                          <span className="tiny muted">
-                            （
-                            {u.grants
-                              .slice(0, 2)
-                              .map((g) => `${g.kb_name ?? `#${g.kb_id}`}:${g.level}`)
-                              .join('、')}
-                            {u.grants.length > 2 ? ' 等' : ''}
-                            ）
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="small muted">未授权</span>
-                      )}
-                    </td>
-                    <td className="small muted nowrap">{formatTime(u.last_login_at)}</td>
-                    <td className="actions">
-                      <div className="table-actions">
-                        <button type="button" className="btn-link" onClick={() => openEdit(u)}>
-                          编辑
-                        </button>
-                        {u.role !== 'admin' ? (
-                          <button type="button" className="btn-link" onClick={() => openGrants(u)}>
-                            授权
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="btn-link"
-                          onClick={() => {
-                            setResetTarget(u)
-                            setResetPwd('')
-                            setResetError('')
-                          }}
-                        >
-                          重置密码
-                        </button>
-                        {u.status === 'active' && u.id !== me?.id ? (
-                          <button
-                            type="button"
-                            className="btn-link danger"
-                            onClick={() => setDisableTarget(u)}
-                          >
-                            停用
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={false}
+            columns={columns as never}
+            dataSource={users}
+          />
         )}
       </div>
 
@@ -395,11 +417,10 @@ export default function UsersPage() {
                   const g = grants.find((x) => x.kb_id === kb.id)
                   return (
                     <div className={`grant-row ${g ? 'on' : ''}`} key={kb.id}>
-                      <input
-                        type="checkbox"
-                        className="checkbox"
+                      <Checkbox
                         checked={Boolean(g)}
                         onChange={() => toggleGrant(kb.id)}
+                        aria-label={`授权 ${kb.name}`}
                       />
                       <span className="grant-name" title={kb.name}>
                         {kb.name}
@@ -493,9 +514,7 @@ export default function UsersPage() {
               const g = grantDraft.find((x) => x.kb_id === kb.id)
               return (
                 <div className={`grant-row ${g ? 'on' : ''}`} key={kb.id}>
-                  <input
-                    type="checkbox"
-                    className="checkbox"
+                  <Checkbox
                     checked={Boolean(g)}
                     onChange={() =>
                       setGrantDraft((prev) =>

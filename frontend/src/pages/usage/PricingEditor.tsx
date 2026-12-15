@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { pricingApi, type ModelPriceItem, type PricingCatalog } from '../../api'
-import { Button, EmptyState, ErrorState, LoadingBlock, Modal } from '../../components/ui'
+import { Button, EmptyState, ErrorState, LoadingBlock, Modal, TextInput } from '../../components/ui'
 import { errorText } from '../../utils'
 import { PURPOSE_LABEL } from '../models/constants'
 import { ORIGIN_LABEL, ORIGIN_TONE, formatPrice } from './format'
@@ -196,8 +196,7 @@ export default function PricingEditor({
             <>
               <label className="pricing-field">
                 <span className="tiny muted">输入单价</span>
-                <input
-                  className="input"
+                <TextInput
                   inputMode="decimal"
                   placeholder="0.00"
                   value={draft.input}
@@ -216,8 +215,7 @@ export default function PricingEditor({
 
               <label className="pricing-field">
                 <span className="tiny muted">输出单价</span>
-                <input
-                  className="input"
+                <TextInput
                   inputMode="decimal"
                   placeholder="0.00"
                   value={draft.output}
