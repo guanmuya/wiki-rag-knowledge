@@ -155,9 +155,12 @@ rclone copy frontend/release/updates/ oss:wrk-updates/ --progress
    以便校验器识别章节边界。工作流只提取该代码块，不会把内部发布步骤作为正文。
 2. 等 PR 的 CI 通过并合并到 `master`。仓库管理员应在 GitHub Settings → Branches 或
    Rulesets 设置必需状态检查；这项保护是 GitHub 仓库设置，并非 YAML 自动生效。
-3. 等待**将要打标签的这笔提交**在 `master` 的推送 CI 全绿（PR 的绿灯不能替代），然后在与远端
-   `master` 同步的本地仓库中为这笔提交创建并推送标签。若 `master` 在等待期间前进了，请核对仍然给
-   已验证的提交打标签，而不是给刚拉下来的另一笔提交打标签：
+3. 合并后不需要手动打标签：`Auto Release`（`.github/workflows/auto-release.yml`）会在
+   这笔提交的 `master` 推送 CI 全绿后，自动创建并推送 `v<version>` 标签；标签推送会触发
+   `Release` 工作流。普通功能合并（没有新的发布说明文件）会自动跳过。
+   仓库设置前提：`v*` 标签规则集需把仓库 Deploy Key「auto-release tagger」加入 bypass，
+   并把它的私钥存为 Actions secret `AUTO_RELEASE_DEPLOY_KEY`（`GITHUB_TOKEN` 没有标签创建
+   绕过权限）。手动兜底仍然可用，但正常情况下不需要：
 
    ```bash
    git switch master
@@ -168,9 +171,9 @@ rclone copy frontend/release/updates/ oss:wrk-updates/ --progress
 
    标签只是例子，请换成第 1 步准备好的新版本。推送标签会触发自动正式发布；不要为了
    演练而推送正式标签。由其他 workflow 使用默认 `GITHUB_TOKEN` 推送的标签通常不会触发
-   新的 push workflow。
-4. 在 GitHub 的 **Actions → CI** 打开该标签对应的运行。它会核对这笔提交在 `master` 推送上的
-   检查记录，不再重复跑全套测试；找不到通过记录或 GitHub 暂时查不到记录就停止。版本校验通过后，
+   新的 push workflow，所以自动流程会显式 dispatch `Release`。
+4. 在 GitHub 的 **Actions → Release** 打开该版本对应的运行。它会先跑完整测试，再核对该提交在
+   `master` 推送上的检查记录；找不到通过记录或 GitHub 暂时查不到记录就停止。版本校验通过后，
    只打包、实际安装并检查一次，发布任务从同一次运行取出这份安装包，复核后自动发布正式 Release。
    已安装用户可能随后检查并下载更新。
 5. 演练：在 **Actions → CI → Run workflow** 选择要验证的分支并手动运行。手动运行会

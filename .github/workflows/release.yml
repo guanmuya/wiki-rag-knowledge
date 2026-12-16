@@ -130,7 +130,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          # 分支上的手动运行是演练（preview）；以标签为 ref 的手动运行按正式发布核对
+          # （正常自动发版由 Deploy Key 推标签直接触发 push 事件）。
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF_TYPE" != "tag" ]; then
             python .github/scripts/release_publish.py preview
           else
             python .github/scripts/release_publish.py preflight
@@ -211,6 +213,10 @@ jobs:
   publish:
     name: 正式发布
     needs: package
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+       (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

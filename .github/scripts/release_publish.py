@@ -319,7 +319,10 @@ def main():
     parser.add_argument("--assets-dir", default="frontend/release/updates")
     args = parser.parse_args()
     event = os.environ.get("GITHUB_EVENT_NAME")
-    tag_push = event == "push" and os.environ.get("GITHUB_REF_TYPE") == "tag"
+    # 正常自动发版由 Deploy Key 推标签触发 push 事件；这里额外允许以标签为 ref
+    # 手动 dispatch（workflow_dispatch），作为自动发版失败后的恢复入口。
+    # 两种事件都必须指向真实的 v* 标签，防止在分支上手滑发布。
+    tag_push = os.environ.get("GITHUB_REF_TYPE") == "tag" and event in ("push", "workflow_dispatch")
     if args.action == "preview":
         if event != "workflow_dispatch":
             raise ReleaseError("Preview requires a manual CI event")
