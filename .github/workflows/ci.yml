@@ -9,10 +9,11 @@ name: CI
 # 后端依赖来自 P1-2 的锁文件（requirements-dev.txt + constraints.txt）；
 # 前端依赖来自 frontend/pnpm-lock.yaml（--frozen-lockfile）。
 # 与本地命令完全一致，见 README.md §9。
+# 版本标签由 Release 工作流处理；CI 不再在 tag 上重复跑一遍，
+# 避免同一次发版同时启动 CI 与 Release 两条发布流水线。
 on:
   push:
     branches: [master]
-    tags: ['v*']
   pull_request:
     branches: [master]
   workflow_dispatch:

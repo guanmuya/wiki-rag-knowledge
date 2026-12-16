@@ -1,0 +1,85 @@
+name: Auto Release
+
+# 全自动发版：版本号 PR 合入 master、推送 CI 全绿后，给该提交打 v* 标签，标签推送会触发 Release。
+# - 只对「frontend/package.json 版本 + docs/RELEASE_NOTES_v<version>.md」都已就绪的提交生效；
+#   普通功能合并没有发布说明，会静默跳过。
+# - 标签已存在（例如手动发过）时同样跳过，避免重复发布。
+# - 标签规则集只允许仓库管理员与 AUTO_RELEASE_DEPLOY_KEY 这个 Deploy Key 创建 v* 标签；
+#   GITHUB_TOKEN 没有绕过权限，所以这里用 Deploy Key 走 SSH 推送。
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  tag-and-release:
+    name: 打标签并触发发布
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出 CI 验证过的提交
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 读取版本并确认发布说明存在
+        id: version
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('frontend/package.json'))['version'])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -f "docs/RELEASE_NOTES_v${version}.md" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Release v${version} is ready."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "No docs/RELEASE_NOTES_v${version}.md; skip auto release."
+          fi
+
+      - name: 检查标签是否已存在
+        id: tag
+        if: steps.version.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${version}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag v${version} already exists; skip."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 配置 Deploy Key
+        if: steps.version.outputs.ready == 'true' && steps.tag.outputs.exists == 'false'
+        env:
+          DEPLOY_KEY: ${{ secrets.AUTO_RELEASE_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/auto-release"
+          chmod 600 "$HOME/.ssh/auto-release"
+          ssh-keyscan -t ed25519,rsa github.com >> "$HOME/.ssh/known_hosts"
+
+      - name: 创建并推送标签
+        if: steps.version.outputs.ready == 'true' && steps.tag.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v${VERSION}" -m "v${VERSION}"
+          GIT_SSH_COMMAND="ssh -i $HOME/.ssh/auto-release -o IdentitiesOnly=yes" \
+            git push "git@github.com:${GITHUB_REPOSITORY}.git" "v${VERSION}"

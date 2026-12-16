@@ -149,6 +149,35 @@ class PublishTests(unittest.TestCase):
         self.assertNotEqual(attempt.returncode, 0)
         self.assertIn("tag push", attempt.stderr)
 
+    def test_manual_dispatch_on_tag_can_run_preflight(self):
+        # auto-release 用 GITHUB_TOKEN 推标签后以标签为 ref dispatch 本工作流：
+        # 事件是 workflow_dispatch，但 ref 是 v* 标签，必须按正式发布核对。
+        env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": TAG,
+               "GITHUB_SHA": SHA, "GITHUB_REPOSITORY": REPO, "GITHUB_RUN_ID": RUN_ID,
+               "GITHUB_OUTPUT": str(self.root / "output")}
+        with unittest.mock.patch.dict(os.environ, env, clear=True), \
+                unittest.mock.patch.object(publish.Path, "cwd", return_value=self.root), \
+                unittest.mock.patch.object(publish, "GitOperations", return_value=self.git), \
+                unittest.mock.patch.object(publish, "GitHubCLI", return_value=self.github), \
+                unittest.mock.patch("builtins.print"), \
+                unittest.mock.patch.object(publish, "require_master_ci", return_value=42), \
+                unittest.mock.patch.object(sys, "argv", ["release_publish.py", "preflight"]):
+            publish.main()
+        self.assertEqual((self.root / "output").read_text(encoding="utf-8"), "version=1.0.23\n")
+
+    def test_manual_dispatch_on_branch_still_cannot_release(self):
+        env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF_TYPE": "branch", "GITHUB_REF_NAME": "master",
+               "GITHUB_SHA": SHA, "GITHUB_REPOSITORY": REPO, "GITHUB_RUN_ID": RUN_ID}
+        with unittest.mock.patch.dict(os.environ, env, clear=True), \
+                unittest.mock.patch.object(publish.Path, "cwd", return_value=self.root), \
+                unittest.mock.patch.object(publish, "GitOperations", return_value=self.git), \
+                unittest.mock.patch.object(publish, "GitHubCLI", return_value=self.github), \
+                unittest.mock.patch("builtins.print"), \
+                unittest.mock.patch.object(sys, "argv", ["release_publish.py", "publish"]):
+            with self.assertRaisesRegex(ReleaseError, "tag push"):
+                publish.main()
+        self.assertIsNone(self.release())
+
     def test_tag_cli_requires_same_commit_ci_at_preflight_and_before_publish(self):
         env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": TAG,
                "GITHUB_SHA": SHA, "GITHUB_REPOSITORY": REPO, "GITHUB_RUN_ID": RUN_ID,
