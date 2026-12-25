@@ -26,6 +26,7 @@ import {
   withJobAnswer,
 } from './chat/jobs'
 import type { AskJob } from './chat/jobs'
+import { takePendingAsk } from './home/pendingAsk'
 
 export default function ChatPage() {
   const { conversationId } = useParams<{ conversationId: string }>()
@@ -257,19 +258,24 @@ export default function ChatPage() {
     }
   }
 
-  const ask = async () => {
+  /**
+   * 发送提问。传入 override 时用于首页「一步式提问」：
+   * 会话已在首页建好，这里带着问题、知识库范围与模型直接发出，不再走「新建会话」分支。
+   */
+  const ask = async (override?: { text: string; kbIds: number[]; modelId: number | null }) => {
     if (busy || !isCurrentView(visit, activeId)) return
     // The registry is updated synchronously, so two clicks in one render cannot submit twice.
     if ([...askJobs.values()].some((job) => jobMatchesSession(job, userId) &&
       (activeId ? job.targetId === activeId :
         job.targetId === null && job.visit === visit && job.intent === viewRef.current?.intent) &&
       (job.phase === 'creating' || job.phase === 'asking'))) return
-    const text = question.trim()
+    const text = (override?.text ?? question).trim()
     if (!text) {
       setValidationError({ visit, text: '请输入问题' })
       return
     }
-    if (selectedKbs.length === 0) {
+    const kbIds = override?.kbIds ?? selectedKbs
+    if (kbIds.length === 0) {
       setValidationError({ visit, text: '请至少选择一个知识库' })
       return
     }
@@ -286,7 +292,7 @@ export default function ChatPage() {
     const originIntent = ++viewRef.current!.intent
     const job: AskJob = {
       key: newJobKey(), userId, session, visit, intent: originIntent, targetId: activeId, text,
-      kbIds: [...selectedKbs], baselineId: Math.max(0, ...messages.map((message) => message.id)),
+      kbIds: [...kbIds], baselineId: Math.max(0, ...messages.map((message) => message.id)),
       initialDetail: loadedDetail ? { ...loadedDetail, messages } : null,
       phase: activeId ? 'asking' : 'creating',
     }
@@ -296,7 +302,7 @@ export default function ChatPage() {
     try {
       // 提交前刷新默认模型，并把当前显示的模型固定到这一轮请求。
       // 若刷新失败，保留已显示的默认模型；从未加载成功则由服务端选择。
-      let requestModelId = selectedModelId
+      let requestModelId = override ? override.modelId : selectedModelId
       if (requestModelId === null) {
         // 聚焦时可能已有一次旧请求；等它结束后再获取提交时的最新默认值。
         let fallbackDefaultId = modelDefaultId
@@ -387,6 +393,18 @@ export default function ChatPage() {
       publishJob(sameSession ? 'settled' : 'change', job)
     }
   }
+
+  // 首页「一步式提问」交接：会话详情就绪后自动发出问题，交接单只消费一次。
+  // 不放进路由 state：刷新页面时不会把同一道题再问一遍。
+  useEffect(() => {
+    if (!activeId || !detailReady || busy) return
+    const pending = takePendingAsk(activeId)
+    if (!pending) return
+    if (pending.modelId !== null) setSelectedModelId(pending.modelId)
+    setSelectedKbs(pending.kbIds)
+    void ask({ text: pending.text, kbIds: pending.kbIds, modelId: pending.modelId })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ask 随渲染重建，这里只在会话就绪时消费一次交接单
+  }, [activeId, detailReady, busy, visit])
 
   const doRename = async () => {
     if (!renameTarget) return

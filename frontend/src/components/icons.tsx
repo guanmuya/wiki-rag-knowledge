@@ -242,6 +242,77 @@ export function IconLogout(props: IconProps) {
   )
 }
 
+/** 首页（对话优先首页）：一间小房子 */
+export function IconHome(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.4 9.4 10 3.6l6.6 5.8" />
+      <path d="M5.2 8.4V16a.8.8 0 0 0 .8.8h8a.8.8 0 0 0 .8-.8V8.4" />
+      <path d="M8.4 16.8v-4.2h3.2v4.2" />
+    </Svg>
+  )
+}
+
+/** 知识库：摊开的书 */
+export function IconBook(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.4 4.8A1.4 1.4 0 0 1 4.8 3.4h3.1A2.1 2.1 0 0 1 10 5.5v10.4a1.9 1.9 0 0 0-1.9-1.6H4.8a1.4 1.4 0 0 1-1.4-1.4V4.8Z" />
+      <path d="M16.6 4.8a1.4 1.4 0 0 0-1.4-1.4h-3.1A2.1 2.1 0 0 0 10 5.5v10.4a1.9 1.9 0 0 1 1.9-1.6h3.3a1.4 1.4 0 0 0 1.4-1.4V4.8Z" />
+    </Svg>
+  )
+}
+
+/** 检索 / 搜索 */
+export function IconSearch(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="9" cy="9" r="5.2" />
+      <path d="m13 13 3.7 3.7" />
+    </Svg>
+  )
+}
+
+/** 用量概览：柱状图 */
+export function IconChart(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3.5 16.4h13" />
+      <path d="M5.8 16V10M10 16V4.8M14.2 16v-4.2" />
+    </Svg>
+  )
+}
+
+/** 模型设置：齿轮 */
+export function IconGear(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="10" cy="10" r="2.6" />
+      <path d="M10 3.2v1.7M10 15.1v1.7M3.2 10h1.7M15.1 10h1.7M5.2 5.2l1.2 1.2M13.6 13.6l1.2 1.2M14.8 5.2l-1.2 1.2M6.4 13.6l-1.2 1.2" />
+    </Svg>
+  )
+}
+
+/** 用户管理：两个人 */
+export function IconUsers(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="8" cy="7.4" r="2.7" />
+      <path d="M3.5 16.4c.6-2.6 2.4-4 4.5-4s3.9 1.4 4.5 4" />
+      <path d="M13.3 5.2a2.6 2.6 0 0 1 0 4.8M14.4 12.8c1.4.4 2.4 1.6 2.8 3.6" />
+    </Svg>
+  )
+}
+
+/** 发送提问：向上的箭头 */
+export function IconArrowUp(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M10 16V4.2m0 0L5 9.2M10 4.2l5 5" />
+    </Svg>
+  )
+}
+
 /** 助手头像：一大一小两颗四角星（「生成」的通用隐喻，不指向任何具体厂商） */
 export function IconSparkle(props: IconProps) {
   return (

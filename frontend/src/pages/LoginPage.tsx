@@ -23,7 +23,7 @@ export default function LoginPage() {
   const [pwdBusy, setPwdBusy] = useState(false)
   const [pwdError, setPwdError] = useState('')
 
-  const from = (location.state as { from?: string } | null)?.from || '/kbs'
+  const from = (location.state as { from?: string } | null)?.from || '/'
 
   useEffect(() => {
     let alive = true

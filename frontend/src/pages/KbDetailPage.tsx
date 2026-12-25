@@ -95,7 +95,7 @@ export default function KbDetailPage() {
 
   return (
     <>
-      <section className="card detail-hero">
+      <section className="detail-hero">
       <div className="detail-head">
         <Button size="sm" variant="ghost" onClick={() => navigate('/kbs')}>
           <IconArrowLeft size={12} /> 知识库

@@ -54,7 +54,7 @@ export default class ErrorBoundary extends Component<Props, State> {
    * 为什么两个都要：已经在首页时改 hash 不会触发导航，只能靠清状态重渲染。
    */
   private goHome = (): void => {
-    window.location.hash = '#/kbs'
+    window.location.hash = '#/'
     this.reset()
   }
 

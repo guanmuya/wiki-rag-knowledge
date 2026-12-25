@@ -15,12 +15,13 @@ cd frontend
 pnpm test
 ```
 
-`pnpm test` 即 `node --test tests/e2e.test.mjs tests/error-hints.test.mjs tests/agent-no-kb.test.mjs tests/usage-page.test.mjs tests/ui-controls.test.mjs tests/theme.test.mjs`，
-把六个测试文件都跑一遍（新增测试文件记得同步写进这个脚本）：
+`pnpm test` 即 `node --test tests/e2e.test.mjs tests/home.test.mjs tests/error-hints.test.mjs tests/agent-no-kb.test.mjs tests/usage-page.test.mjs tests/ui-controls.test.mjs tests/theme.test.mjs`，
+把七个测试文件都跑一遍（新增测试文件记得同步写进这个脚本）：
 
 | 文件 | 内容 | 用例数 |
 | --- | --- | --- |
 | `tests/e2e.test.mjs` | 真实 Chromium + Vite 的主链路 E2E（后端换成确定性 mock） | 5 |
+| `tests/home.test.mjs` | 真实 Chromium + Vite：方向 C 对话优先首页（一步式提问、空状态与禁用态、错误重试） | 3 |
 | `tests/error-hints.test.mjs` | 纯 Node，不需要浏览器：失败文案单一来源的回归（体检清单 P2-6） | 5 |
 | `tests/agent-no-kb.test.mjs` | 纯 Node 静态扫描：个人 Agent 不再接知识库的回归 | 5 |
 | `tests/usage-page.test.mjs` | 真实 Chromium + Vite：管理员用量页（六张指标卡、趋势图切换、未计价提示、单价面板） | 4 |
@@ -36,7 +37,8 @@ CI（`.github/workflows/ci.yml`）在 `windows-latest` 上跑同一条命令，�
 不需要先启动后端，也不需要手工起 Vite：测试进程内用 `vite.createServer`
 在固定端口 `15173`（`strictPort: true`）启动 dev server，测试结束后自动关闭；
 可用环境变量 `E2E_PORT` 改端口。`tests/usage-page.test.mjs` 用另一个端口 `15174`
-（`USAGE_E2E_PORT` 可改）、`tests/theme.test.mjs` 用 `15175`（`THEME_E2E_PORT` 可改），
+（`USAGE_E2E_PORT` 可改）、`tests/theme.test.mjs` 用 `15175`（`THEME_E2E_PORT` 可改）、
+`tests/home.test.mjs` 用 `15176`（`HOME_E2E_PORT` 可改），
 各自带独立的 Vite 缓存目录，因为 `node --test` 会并行跑这些文件。
 需要本机装有 Playwright 的 Chromium：
 
@@ -78,7 +80,7 @@ pnpm exec playwright install chromium
 | 未登录访问业务页被送回登录页 | `RequireAuth` 重定向到 `#/login`，期间没有发出登录或问答请求 |
 | 带有效令牌访问业务页：恢复登录态，不被送回登录页 | `AuthProvider` 用 `/api/auth/me` 恢复登录态，`#/kbs` 不被重定向、管理员可见「新建知识库」、期间没有重新登录请求 |
 | 登录凭据错误：停留在登录页并显示服务端错误 | 401 后 `.login-error` 展示后端 detail、URL 不变、登录请求确实发出且用户名正确 |
-| 登录 → 新建知识库 → 智能问答收到回答 | 登录后跳 `#/kbs`；建库请求真的发出且列表刷新出新库；提问走 `/ask/stream` 且带 `Bearer` token、问题文本正确；确定性回答渲染在 `.chat-thread` |
+| 登录 → 新建知识库 → 智能问答收到回答 | 登录后跳对话优先首页 `#/`（首屏是提问框）；到 `#/kbs` 建库，建库请求真的发出且列表刷新出新库；到 `#/chat/1` 提问走 `/ask/stream` 且带 `Bearer` token、问题文本正确；确定性回答渲染在 `.chat-thread` |
 | 页面渲染异常时显示兜底页而不是白屏 | mock 持续下发结构损坏的知识库（`name` 是对象），真实 React 渲染时真的抛错；断言出现 `ErrorBoundary` 兜底页（标题「界面出了点问题」+ 重试/回到首页入口）、`#root` 不是空串；随后把 mock 恢复正常并点「回到首页」，断言 boundary 复位、列表重新渲染（体检清单 P1-10 的验收项） |
 
 主链路用例覆盖体检清单建议的「登录 → 建库 → 上传 → 问答」中的
