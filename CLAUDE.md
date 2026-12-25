@@ -10,6 +10,7 @@
 
 - 流程：PR 合入 `master` → CI 全部通过 → `.github/workflows/auto-release.yml` 读取 `frontend/package.json` 的 `version` → 仅当 `docs/RELEASE_NOTES_v<version>.md` 存在且 `v<version>` 标签尚不存在时，自动推送 `v<version>` 标签 → `.github/workflows/release.yml` 构建并发布 Windows 安装包到 GitHub Releases。
 - 版本号没升（或标签已存在）时自动发版会**静默跳过**，不会报错，容易漏发。
+- 适用范围：改动会影响应用行为或安装包（`frontend/`、`backend/`、打包脚本等）时必须按下面清单升版本；纯文档 / 仓库约定类改动（如本文件、README、docs 措辞）不升版本即可，不触发发版。
 
 每次修改 PR 时按下面清单逐项完成：
 
@@ -37,8 +38,9 @@
 ## 分支与 PR 约定
 
 - `master` 受保护：禁止直接推送，所有改动走分支 + Pull Request；必需状态检查为「后端测试 + 前端类型检查、构建与自动化测试」（CI 工作流）。
+- **创建 PR 后立即开启 auto-merge**（合并方式用 `MERGE`，与仓库历史一致）：有 `gh` 时用 `gh pr merge <PR号> --auto --merge`；没有 `gh` 时调用 GitHub GraphQL `enablePullRequestAutoMerge`（`pullRequestId` + `mergeMethod: MERGE`）。开启后 GitHub 会在必需检查通过时自动合并，不需要反复查看 CI 状态，也不需要手动点合并。
 - 提交信息用中文 Conventional Commits（如 `fix(ui): …`、`release: v1.0.32`），提交末尾保留 `Co-Authored-By: Claude Code <noreply@anthropic.com>`。
-- 自动发版只需 PR 合入 `master` 并等 CI 通过，不要手动手推 `v*` 标签（除非做发布排障）。
+- 自动发版只需 PR 合入 `master` 并等 CI 通过，不要手动手推 `v*` 标签（除非做发布排障）；合并后的打标签、Windows 打包、发布 GitHub Release 全由 GitHub Actions 自动完成，同样无需人工盯着结果。
 
 ## 其他
 
