@@ -26,7 +26,7 @@ import {
   withJobAnswer,
 } from './chat/jobs'
 import type { AskJob } from './chat/jobs'
-import { takePendingAsk } from './home/pendingAsk'
+import { clearPendingAsk, takePendingAsk, type PendingAsk } from './home/pendingAsk'
 
 export default function ChatPage() {
   const { conversationId } = useParams<{ conversationId: string }>()
@@ -394,12 +394,36 @@ export default function ChatPage() {
     }
   }
 
-  // 首页「一步式提问」交接：会话详情就绪后自动发出问题，交接单只消费一次。
+  // 首页「一步式提问」交接单：进入本页时认领一次，并绑定这次访问（visit）与当前登录身份。
+  // 认领后模块表里的交接单立即删除；路由切走、退出登录（visit 变化）认领随之作废，
+  // 因此重新打开同一会话不会补发旧问题。
+  const pendingAskRef = useRef<{ visit: number; id: number; ask: PendingAsk } | null>(null)
+
+  useEffect(() => {
+    const claimed = pendingAskRef.current
+    if (claimed && (claimed.visit !== visit || claimed.id !== activeId)) {
+      pendingAskRef.current = null
+    }
+    if (!activeId) return
+    if (currentDetailError) {
+      // 详情加载失败：连本次已认领的一并作废，之后重试成功也不会偷偷自动发送
+      pendingAskRef.current = null
+      clearPendingAsk(activeId, { userId, session })
+      return
+    }
+    if (pendingAskRef.current) return
+    const ask = takePendingAsk(activeId, { userId, session })
+    if (ask) pendingAskRef.current = { visit, id: activeId, ask }
+  }, [activeId, visit, userId, session, currentDetailError])
+
+  // 会话详情就绪后把认领到的问题自动发出；交接单只消费一次。
   // 不放进路由 state：刷新页面时不会把同一道题再问一遍。
   useEffect(() => {
     if (!activeId || !detailReady || busy) return
-    const pending = takePendingAsk(activeId)
-    if (!pending) return
+    const claim = pendingAskRef.current
+    if (!claim || claim.visit !== visit || claim.id !== activeId) return
+    pendingAskRef.current = null
+    const pending = claim.ask
     if (pending.modelId !== null) setSelectedModelId(pending.modelId)
     setSelectedKbs(pending.kbIds)
     void ask({ text: pending.text, kbIds: pending.kbIds, modelId: pending.modelId })

@@ -21,7 +21,7 @@ pnpm test
 | 文件 | 内容 | 用例数 |
 | --- | --- | --- |
 | `tests/e2e.test.mjs` | 真实 Chromium + Vite 的主链路 E2E（后端换成确定性 mock） | 5 |
-| `tests/home.test.mjs` | 真实 Chromium + Vite：方向 C 对话优先首页（一步式提问、空状态与禁用态、错误重试） | 3 |
+| `tests/home.test.mjs` | 真实 Chromium + Vite：方向 C 对话优先首页（一步式提问与交接单边界、空状态与禁用态、头像菜单键盘模型、错误重试、新建知识库立即关闭、小卡语义） | 6 |
 | `tests/error-hints.test.mjs` | 纯 Node，不需要浏览器：失败文案单一来源的回归（体检清单 P2-6） | 5 |
 | `tests/agent-no-kb.test.mjs` | 纯 Node 静态扫描：个人 Agent 不再接知识库的回归 | 5 |
 | `tests/usage-page.test.mjs` | 真实 Chromium + Vite：管理员用量页（六张指标卡、趋势图切换、未计价提示、单价面板） | 4 |

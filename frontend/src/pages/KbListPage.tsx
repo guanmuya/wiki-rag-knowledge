@@ -282,19 +282,19 @@ export default function KbListPage() {
             <KbTile
               key={kb.id}
               kb={kb}
-              onOpen={() => navigate(`/kbs/${kb.id}`)}
+              to={`/kbs/${kb.id}`}
               actions={
                 <>
-                  <span className="tiny">进入详情 <IconChevronRight size={12} /></span>
+                  {/* 仅作视觉提示：整卡已由上方链接覆盖，读屏与键盘不再重复报一次入口 */}
+                  <span className="tiny" aria-hidden="true">
+                    进入详情 <IconChevronRight size={12} />
+                  </span>
                   {isAdmin ? (
                     <Button
                       size="sm"
                       variant="ghost"
                       className="wrk-link-danger"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setDeleteTarget(kb)
-                      }}
+                      onClick={() => setDeleteTarget(kb)}
                     >
                       删除
                     </Button>

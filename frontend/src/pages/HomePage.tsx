@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { chatApi } from '../api'
+import { chatApi, getToken } from '../api'
 import { useAuth } from '../auth'
 import type { MetaInfo, Task } from '../types'
 import {
@@ -131,7 +131,7 @@ function OfflineFootNote({
 
 export default function HomePage() {
   const navigate = useNavigate()
-  const { isAdmin } = useAuth()
+  const { user, isAdmin } = useAuth()
   const {
     kbs,
     kbsLoading,
@@ -228,8 +228,13 @@ export default function HomePage() {
       // 新建会话标题沿用问答页的规则：取问题前 28 字
       const title = text.slice(0, 28) + (text.length > 28 ? '…' : '')
       const created = await chatApi.create(title, selectedKbIds)
-      // 把问题交给问答页自动发送；刷新页面时交接单已清空，不会重复提问
-      setPendingAsk(created.id, { text, kbIds: selectedKbIds, modelId: selectedModelId })
+      // 把问题交给问答页自动发送：交接单绑定当前用户与登录会话，只在这次跳转内有效；
+      // 刷新页面时交接单已清空，不会重复提问
+      setPendingAsk(
+        created.id,
+        { text, kbIds: selectedKbIds, modelId: selectedModelId },
+        { userId: user?.id ?? null, session: getToken() },
+      )
       navigate(`/chat/${created.id}`)
     } catch (err) {
       askingRef.current = false
@@ -485,7 +490,7 @@ export default function HomePage() {
           ) : (
             <div className="c-kb-grid">
               {kbs.map((kb) => (
-                <KbTile key={kb.id} kb={kb} onOpen={() => navigate(`/kbs/${kb.id}`)} />
+                <KbTile key={kb.id} kb={kb} to={`/kbs/${kb.id}`} />
               ))}
             </div>
           )}

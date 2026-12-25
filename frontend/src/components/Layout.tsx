@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react'
 import { useAuth } from '../auth'
 import { isDesktop, metaApi, setupApi } from '../api'
 import type { MetaInfo } from '../types'
@@ -152,7 +152,10 @@ export default function Layout() {
   const menuCloseRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLElement>(null)
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const userPopRef = useRef<HTMLDivElement>(null)
   const userBtnRef = useRef<HTMLButtonElement>(null)
+  // 打开菜单时焦点先落到第一项还是最后一项（↑ 打开时落到最后一项）
+  const menuFocusEdge = useRef<'first' | 'last'>('first')
   const offlineRef = useRef<HTMLDivElement>(null)
   const offlineBtnRef = useRef<HTMLButtonElement>(null)
 
@@ -169,6 +172,14 @@ export default function Layout() {
   const closeOffline = useCallback((restoreFocus = false) => {
     setOfflineOpen(false)
     if (restoreFocus) offlineBtnRef.current?.focus()
+  }, [])
+
+  const getAccountMenuItems = useCallback((): HTMLElement[] => {
+    const pop = userPopRef.current
+    if (!pop) return []
+    return Array.from(
+      pop.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'),
+    )
   }, [])
 
   // 路由变化后收起所有浮层
@@ -207,6 +218,54 @@ export default function Layout() {
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [menuOpen, offlineOpen, closeMenu, closeOffline])
+
+  // 头像菜单（WAI-ARIA menu button）：打开后焦点进入菜单项；↑/↓ 循环移动、Home/End 到首尾
+  // （见 handleAccountMenuKeyDown），Esc 收起并把焦点还给触发按钮（见上一个 effect）。
+  useEffect(() => {
+    if (!menuOpen) return
+    const items = getAccountMenuItems()
+    const target = menuFocusEdge.current === 'last' ? items[items.length - 1] : items[0]
+    target?.focus()
+  }, [menuOpen, getAccountMenuItems])
+
+  const handleAccountMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = getAccountMenuItems()
+    if (items.length === 0) return
+    const current = items.indexOf(document.activeElement as HTMLElement)
+    const focusAt = (index: number) => {
+      event.preventDefault()
+      items[(index + items.length) % items.length]?.focus()
+    }
+    if (event.key === 'ArrowDown') {
+      focusAt(current < 0 ? 0 : current + 1)
+    } else if (event.key === 'ArrowUp') {
+      focusAt(current < 0 ? items.length - 1 : current - 1)
+    } else if (event.key === 'Home') {
+      focusAt(0)
+    } else if (event.key === 'End') {
+      focusAt(items.length - 1)
+    } else if (event.key === ' ') {
+      // 链接型 menuitem 原生只认 Enter；菜单里空格也应激活当前项
+      const active = document.activeElement as HTMLElement | null
+      if (active?.getAttribute('role') === 'menuitem') {
+        event.preventDefault()
+        active.click()
+      }
+    } else if (event.key === 'Tab') {
+      // 菜单项不参与 Tab 顺序：Tab 收起菜单，焦点交给触发按钮之后（Shift+Tab 时为触发按钮）的下一个可聚焦元素
+      event.preventDefault()
+      const selector =
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      const focusables = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
+        (el) => el.getClientRects().length > 0 && !userPopRef.current?.contains(el),
+      )
+      const triggerIndex = userBtnRef.current ? focusables.indexOf(userBtnRef.current) : -1
+      const next =
+        triggerIndex >= 0 ? focusables[triggerIndex + (event.shiftKey ? 0 : 1)] : null
+      setMenuOpen(false)
+      ;(next ?? userBtnRef.current)?.focus()
+    }
+  }
 
   // 窄屏抽屉：打开时焦点进抽屉、Esc 关闭、Tab 困在抽屉里
   useEffect(() => {
@@ -399,10 +458,26 @@ export default function Layout() {
               className="c-user-btn"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
+              aria-controls={menuOpen ? 'account-menu' : undefined}
               aria-label={`账户菜单：${displayName}`}
               onClick={() => {
+                menuFocusEdge.current = 'first'
                 setMenuOpen((open) => !open)
                 setOfflineOpen(false)
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+                event.preventDefault()
+                setOfflineOpen(false)
+                const edge = event.key === 'ArrowUp' ? 'last' : 'first'
+                if (!menuOpen) {
+                  menuFocusEdge.current = edge
+                  setMenuOpen(true)
+                  return
+                }
+                const items = getAccountMenuItems()
+                const target = edge === 'last' ? items[items.length - 1] : items[0]
+                target?.focus()
               }}
             >
               <span className="c-avatar" aria-hidden="true">
@@ -412,7 +487,14 @@ export default function Layout() {
               <IconChevronDown size={13} />
             </button>
             {menuOpen ? (
-              <div className="c-pop c-user-pop" role="menu" aria-label="账户与系统">
+              <div
+                id="account-menu"
+                ref={userPopRef}
+                className="c-pop c-user-pop"
+                role="menu"
+                aria-label="账户与系统"
+                onKeyDown={handleAccountMenuKeyDown}
+              >
                 <div className="c-user-head">
                   <span className="c-avatar lg" aria-hidden="true">
                     {initials(displayName)}
@@ -431,6 +513,7 @@ export default function Layout() {
                       key={item.to}
                       to={item.to}
                       role="menuitem"
+                      tabIndex={-1}
                       className={`c-menu-item ${active ? 'active' : ''}`}
                       onClick={() => closeMenu()}
                     >
@@ -444,6 +527,7 @@ export default function Layout() {
                   <button
                     type="button"
                     role="menuitem"
+                    tabIndex={-1}
                     className="c-menu-item"
                     title={appInfo.dataDir}
                     onClick={() => {
@@ -459,6 +543,7 @@ export default function Layout() {
                 <button
                   type="button"
                   role="menuitem"
+                  tabIndex={-1}
                   className="c-menu-item danger"
                   onClick={() => void handleLogout()}
                 >

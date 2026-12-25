@@ -50,9 +50,14 @@ export default function KbCreateModal({
         mode,
       })
       push(`知识库「${created.name}」已创建`, 'success')
-      await refreshMe()
-      await onCreated?.(created)
+      // 创建已经成功：立刻关闭弹窗并解除保存态（finally），权限与列表在后台刷新。
+      // 列表请求可能很慢（最长 60s），不能把成功的创建卡在转圈的弹窗后面；
+      // 后台刷新失败只由调用方页面自己的错误态兜底，不影响「已创建」的结果。
       onClose()
+      void Promise.allSettled([
+        refreshMe(),
+        Promise.resolve().then(() => onCreated?.(created)),
+      ])
     } catch (err) {
       setFormError(errorText(err))
     } finally {
