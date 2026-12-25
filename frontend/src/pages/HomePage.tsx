@@ -116,19 +116,16 @@ function OfflineFootNote({
 }) {
   if (!meta?.offline_models) return null
   return (
-    <>
-      <span className="c-dotsep" aria-hidden="true">·</span>
-      <span className="c-ask-offline">
-        <IconAlert size={12} />
-        离线模式：回答将由原文片段抽取整理{detail}
-        {isAdmin ? (
-          <>
-            {' · '}
-            <Link to="/admin/models">去配置模型</Link>
-          </>
-        ) : null}
-      </span>
-    </>
+    <span className="c-ask-offline">
+      <IconAlert size={12} />
+      <span className="c-ask-offline-text">离线模式：回答将由原文片段抽取整理{detail}</span>
+      {isAdmin ? (
+        <span className="c-ask-offline-action">
+          <span className="c-foot-sep" aria-hidden="true">·</span>
+          <Link to="/admin/models">去配置模型</Link>
+        </span>
+      ) : null}
+    </span>
   )
 }
 
@@ -391,19 +388,18 @@ export default function HomePage() {
             </div>
 
             <div className="c-ask-foot">
-              <span>
-                <kbd className="c-kbd">Enter</kbd> 发送
-              </span>
-              <span className="c-dotsep" aria-hidden="true">·</span>
-              <span>
-                <kbd className="c-kbd">Shift</kbd> + <kbd className="c-kbd">Enter</kbd> 换行
+              <span className="c-foot-keys">
+                <span>
+                  <kbd className="c-kbd">Enter</kbd> 发送
+                </span>
+                <span className="c-dotsep" aria-hidden="true">·</span>
+                <span>
+                  <kbd className="c-kbd">Shift</kbd> + <kbd className="c-kbd">Enter</kbd> 换行
+                </span>
               </span>
               <OfflineFootNote meta={meta} detail={offlineDetail} isAdmin={isAdmin} />
               {selectedKbIds.length === 0 && !kbsLoading && kbs.length > 0 ? (
-                <>
-                  <span className="c-dotsep" aria-hidden="true">·</span>
-                  <span className="c-ask-warn">请至少选择一个知识库</span>
-                </>
+                <span className="c-ask-warn">请至少选择一个知识库</span>
               ) : null}
             </div>
           </section>

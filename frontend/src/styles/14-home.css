@@ -668,11 +668,19 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px 6px;
+  gap: 5px 10px;
   margin-top: 10px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--c-text-muted);
+}
+/* 快捷键提示是一个整体，窄屏换行时整组落到下一行，行尾不会留下孤立的「·」。 */
+.c-foot-keys {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  white-space: nowrap;
 }
 .c-kbd {
   display: inline-flex;
@@ -689,20 +697,34 @@
   box-shadow: 0 1px 0 var(--c-border);
 }
 .c-dotsep { opacity: 0.5; }
-.c-ask-offline { display: inline-flex; align-items: center; gap: 4px; }
-.c-ask-offline .icon { color: var(--c-warn); flex: 0 0 auto; }
-.c-ask-offline a { font-weight: 500; }
-.c-ask-warn { color: var(--c-warn); }
+/* 离线提示：文字按正常行内流换行，「去配置模型」作为不可拆分的整体随行移动。 */
+.c-ask-offline { min-width: 0; max-width: 100%; }
+.c-ask-offline .icon {
+  display: inline-block;
+  margin-right: 4px;
+  color: var(--c-warn);
+  vertical-align: -2px;
+}
+.c-ask-offline-text { overflow-wrap: anywhere; }
+.c-ask-offline-action {
+  display: inline-block;
+  margin-left: 2px;
+  white-space: nowrap;
+}
+.c-ask-offline-action .c-foot-sep { margin: 0 4px 0 2px; opacity: 0.5; }
+.c-ask-offline a { font-weight: 600; white-space: nowrap; }
+.c-ask-warn { color: var(--c-warn); white-space: nowrap; }
 
 .c-model-note {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
   font-size: 12px;
   color: var(--c-text-muted);
 }
-.c-model-note .btn-link { font-size: 12px; }
+.c-model-note .btn-link { flex: 0 0 auto; font-size: 12px; white-space: nowrap; }
 
 .c-suggest {
   display: flex;
@@ -810,10 +832,13 @@
   line-height: 1.5;
 }
 .c-inline-state .icon { flex: 0 0 auto; }
+.c-inline-state > span { flex: 1 1 auto; min-width: 0; }
 .c-inline-state .btn-link {
+  flex: 0 0 auto;
   margin-left: auto;
   color: inherit;
   font-size: 12.5px;
+  white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -1117,4 +1142,39 @@
   .c-sec-head { flex-wrap: wrap; align-items: flex-start; }
   .c-empty-card { flex-wrap: wrap; }
   .c-empty-text { flex-basis: calc(100% - 56px); }
+
+  /* 提问框脚注：窄屏不显示分隔点；「去配置模型」整段随末尾文字流换行 */
+  .c-ask-foot { gap: 4px 8px; }
+  .c-foot-sep { display: none; }
+  .c-ask-offline-action { margin-left: 6px; }
+
+  /* Wiki 正文头：标题独占一行，状态徽标与操作按钮整组换行，互不挤压 */
+  .wiki-doc { padding: 18px 16px; }
+  .wiki-doc-head {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+  .wiki-doc-head h2 {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: 18px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .wiki-doc-head .spacer { display: none; }
+  .wiki-doc-head .semi-tag { flex: 0 0 auto; }
+  .wiki-doc-head .semi-button { flex: 0 0 auto; }
+  .wiki-doc-head > .semi-button:first-of-type { margin-left: auto; }
+
+  /* 数据表：窄屏按内容宽度撑开（不再把中文列压成一字一列），由 Semi 的
+     .semi-table-body 横向滚动；桌面端保持 100% 自适应不变。 */
+  .semi-table-body { -webkit-overflow-scrolling: touch; }
+  .semi-table-body .semi-table { width: max-content; min-width: 100%; }
+
+  /* 模型用途分组头：标题组内部可折行（可用数量落到第二行），「添加模型」按钮固定右侧不再溢出卡片 */
+  .model-group-title { gap: 8px 10px; padding: 10px 12px; }
+  .model-group-toggle { flex: 1 1 auto; flex-wrap: wrap; row-gap: 2px; }
 }
