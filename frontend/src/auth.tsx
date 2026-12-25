@@ -10,6 +10,7 @@ import {
 import { Toast } from '@douyinfe/semi-ui'
 import { ApiError, authApi, configureApiHandlers, getToken, setToken } from './api'
 import type { GrantLevel, MeResponse, Permissions, User } from './types'
+import { clearPendingAsk } from './pages/home/pendingAsk'
 
 export interface ToastItem {
   id: number
@@ -108,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     configureApiHandlers({
       onUnauthorized: () => {
+        clearPendingAsk()
         setToken(null)
         setUser(null)
         setPermissions(null)
@@ -131,6 +133,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshMe])
 
   const login = useCallback(async (username: string, password: string): Promise<User> => {
+    // 换人登录：上一轮留在内存里的「一步式提问」交接单一律作废
+    clearPendingAsk()
     const res = await authApi.login(username, password)
     setToken(res.token)
     setUser(res.user)
@@ -150,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* 无状态令牌，失败也继续本地登出 */
     }
+    clearPendingAsk()
     setToken(null)
     setUser(null)
     setPermissions(null)

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth, useToast } from '../auth'
 import { kbApi } from '../api'
-import type { KbMode, KnowledgeBase } from '../types'
+import type { KnowledgeBase } from '../types'
 import {
   errorText,
   formatNumber,
@@ -18,14 +18,11 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
-  Field,
-  Modal,
-  Select,
   SkeletonLines,
-  TextArea,
-  TextInput,
 } from '../components/ui'
 import { IconChevronRight } from '../components/icons'
+import KbTile from '../components/KbTile'
+import KbCreateModal from '../components/KbCreateModal'
 
 /** 卡片视图图标：2×2 网格，和「卡片」的语义一致。 */
 function CardViewIcon() {
@@ -73,11 +70,6 @@ export default function KbListPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [mode, setMode] = useState<KbMode>('basic')
-  const [saving, setSaving] = useState(false)
-  const [formError, setFormError] = useState('')
   const [view, setView] = useState<'card' | 'table'>('card')
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeBase | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
@@ -106,38 +98,6 @@ export default function KbListPage() {
   useEffect(() => {
     void load()
   }, [load])
-
-  const openCreate = () => {
-    setName('')
-    setDescription('')
-    setMode('basic')
-    setFormError('')
-    setCreateOpen(true)
-  }
-
-  const submitCreate = async () => {
-    if (!name.trim()) {
-      setFormError('请填写知识库名称')
-      return
-    }
-    setSaving(true)
-    setFormError('')
-    try {
-      const created = await kbApi.create({
-        name: name.trim(),
-        description: description.trim(),
-        mode,
-      })
-      push(`知识库「${created.name}」已创建`, 'success')
-      setCreateOpen(false)
-      await load()
-      await refreshMe()
-    } catch (err) {
-      setFormError(errorText(err))
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const submitDelete = async () => {
     if (!deleteTarget) return
@@ -245,6 +205,13 @@ export default function KbListPage() {
       <div className="page-head">
         <div>
           <h1>知识库</h1>
+          <p className="sub">
+            {loading
+              ? '正在读取知识库…'
+              : error
+                ? '管理文档、Wiki 页面与访问权限'
+                : `共 ${kbs.length} 个知识库 · 管理文档、Wiki 页面与访问权限`}
+          </p>
         </div>
         <div className="spacer" />
         <div className="page-head-actions">
@@ -276,7 +243,7 @@ export default function KbListPage() {
             onChange={(event) => setView(event.target.value as 'card' | 'table')}
           />
           {isAdmin ? (
-            <Button variant="primary" onClick={openCreate}>
+            <Button variant="primary" onClick={() => setCreateOpen(true)}>
               + 新建知识库
             </Button>
           ) : null}
@@ -302,7 +269,7 @@ export default function KbListPage() {
             }
             action={
               isAdmin ? (
-                <Button variant="primary" size="sm" onClick={openCreate}>
+                <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
                   新建知识库
                 </Button>
               ) : undefined
@@ -312,70 +279,29 @@ export default function KbListPage() {
       ) : view === 'card' ? (
         <div className="kb-grid">
           {kbs.map((kb) => (
-            <article
+            <KbTile
               key={kb.id}
-              className="kb-card"
-              onClick={() => navigate(`/kbs/${kb.id}`)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') navigate(`/kbs/${kb.id}`)
-              }}
-            >
-              <div className="kb-card-head">
-                <div className="kb-card-title" title={kb.name}>
-                  {kb.name}
-                </div>
-                <Badge tone={taskStatusClass(kb.status)}>
-                  {kbStatusLabel(kb.status, kb.status_label)}
-                </Badge>
-              </div>
-              <div className="kb-card-desc">{kb.description || '暂无描述'}</div>
-              <div className="row row-wrap kb-card-meta">
-                <span>{modeLabel(kb.mode, kb.mode_label)}</span>
-                <span>{kb.my_level === 'manage' ? '可管理' : '可读'}</span>
-                {kb.mode === 'wiki' ? (
-                  <span className={kb.wiki_ready ? 'kb-meta-ok' : 'kb-meta-warn'}>
-                    {kb.wiki_ready ? 'Wiki 已就绪' : 'Wiki 未生成'}
+              kb={kb}
+              to={`/kbs/${kb.id}`}
+              actions={
+                <>
+                  {/* 仅作视觉提示：整卡已由上方链接覆盖，读屏与键盘不再重复报一次入口 */}
+                  <span className="tiny" aria-hidden="true">
+                    进入详情 <IconChevronRight size={12} />
                   </span>
-                ) : null}
-              </div>
-              <div className="kb-stats">
-                <div className="stat-cell">
-                  <span className="stat-value">{formatNumber(kb.stats?.doc_count)}</span>
-                  <span className="stat-label">文档</span>
-                </div>
-                <div className="stat-cell">
-                  <span className="stat-value">{formatNumber(kb.stats?.chunk_count)}</span>
-                  <span className="stat-label">分块</span>
-                </div>
-                <div className="stat-cell">
-                  <span className="stat-value">{formatNumber(kb.stats?.wiki_page_count)}</span>
-                  <span className="stat-label">Wiki 页</span>
-                </div>
-                <div className="stat-cell">
-                  <span className="stat-value">{kb.embed_dim || '—'}</span>
-                  <span className="stat-label">向量维度</span>
-                </div>
-              </div>
-              {kb.status_detail ? <div className="tiny muted">{kb.status_detail}</div> : null}
-              <div className="kb-card-actions">
-                <span className="tiny muted">进入详情 <IconChevronRight size={12} /></span>
-                {isAdmin ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="wrk-link-danger"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setDeleteTarget(kb)
-                    }}
-                  >
-                    删除
-                  </Button>
-                ) : null}
-              </div>
-            </article>
+                  {isAdmin ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="wrk-link-danger"
+                      onClick={() => setDeleteTarget(kb)}
+                    >
+                      删除
+                    </Button>
+                  ) : null}
+                </>
+              }
+            />
           ))}
         </div>
       ) : (
@@ -390,48 +316,11 @@ export default function KbListPage() {
         </div>
       )}
 
-      <Modal
+      <KbCreateModal
         open={createOpen}
-        title="新建知识库"
         onClose={() => setCreateOpen(false)}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={saving}>
-              取消
-            </Button>
-            <Button variant="primary" loading={saving} onClick={() => void submitCreate()}>
-              创建
-            </Button>
-          </>
-        }
-      >
-        {formError ? <div className="login-error">{formError}</div> : null}
-        <Field label="名称" required>
-          <TextInput
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="例如：员工手册"
-            maxLength={128}
-            autoFocus
-          />
-        </Field>
-        {/* 说明文字口径见 Issue #85：字段下方不留复述 label 的小字，
-            格式示例挪进 placeholder；模式说明挪到选项里（跟着选择走，不占表单区）。 */}
-        <Field label="描述">
-          <TextArea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-            placeholder="收录内容，例如：公司制度、考勤与假期规定"
-          />
-        </Field>
-        <Field label="模式">
-          <Select value={mode} onChange={(e) => setMode(e.target.value as KbMode)}>
-            <option value="basic">基础分块 · 按片段检索，即时可用</option>
-            <option value="wiki">Wiki 增强 · 入库后生成结构化页面</option>
-          </Select>
-        </Field>
-      </Modal>
+        onCreated={() => load()}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

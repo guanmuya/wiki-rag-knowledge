@@ -6,6 +6,7 @@ import { UNAUTHORIZED_EVENT, useAuth } from './auth'
 import { LoadingBlock } from './components/ui'
 import LoginPage from './pages/LoginPage'
 import SetupPage from './pages/SetupPage'
+import HomePage from './pages/HomePage'
 import KbListPage from './pages/KbListPage'
 import KbDetailPage from './pages/KbDetailPage'
 import ChatPage from './pages/ChatPage'
@@ -39,7 +40,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 function RequireAdmin({ children }: { children: React.ReactNode }) {
   const { isAdmin, loading } = useAuth()
   if (loading) return <LoadingBlock text="正在校验权限…" />
-  if (!isAdmin) return <Navigate to="/kbs" replace />
+  if (!isAdmin) return <Navigate to="/" replace />
   return <>{children}</>
 }
 
@@ -70,7 +71,7 @@ export default function App() {
             </RequireAuth>
           }
         >
-          <Route path="/" element={<Navigate to="/kbs" replace />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/kbs" element={<KbListPage />} />
           <Route path="/kbs/:id" element={<KbDetailPage />} />
           <Route path="/chat" element={<ChatPage />} />
@@ -111,7 +112,7 @@ export default function App() {
             }
           />
         </Route>
-        <Route path="*" element={<Navigate to="/kbs" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BackendGate>
   )

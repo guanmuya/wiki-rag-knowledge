@@ -437,16 +437,20 @@ describe('前端主链路 E2E（离线、可重复、纳入 CI）', () => {
       await page.getByPlaceholder('请输入密码').fill(PASSWORD)
       await page.locator('.login-card').getByRole('button', { name: '登录', exact: true }).click()
 
-      // 1) 登录成功后进入知识库列表
+      // 1) 登录成功后进入对话优先首页（/），首屏是提问框
       await waitFor(
-        async () => new URL(page.url()).hash === '#/kbs',
-        '登录后跳转到知识库列表',
+        async () => new URL(page.url()).hash === '#/',
+        '登录后跳转到对话优先首页',
       )
-      const createButton = page.getByRole('button', { name: '+ 新建知识库' })
-      await createButton.waitFor({ timeout: 20000 })
+      await page
+        .getByRole('textbox', { name: '提问输入框' })
+        .waitFor({ timeout: 20000 })
       assert.equal(mock.state.loginAttempts.length, 1)
 
-      // 2) 新建知识库，断言请求真的发出、列表真的刷新
+      // 2) 到知识库管理页新建知识库，断言请求真的发出、列表真的刷新
+      await page.goto(`${BASE}/#/kbs`, { waitUntil: 'domcontentloaded' })
+      const createButton = page.getByRole('button', { name: '+ 新建知识库' })
+      await createButton.waitFor({ timeout: 20000 })
       await createButton.click()
       await page.getByPlaceholder('例如：员工手册').fill(KB_NAME)
       await page.getByRole('button', { name: '创建', exact: true }).click()
