@@ -575,3 +575,60 @@ def test_substantive_terms_have_no_cross_boundary_fragments(question):
     terms = answering._substantive_terms(question)
     for bad in ("务报", "下住", "作下", "限是", "是什", "销标"):
         assert bad not in terms, f"{question} 产生了跨边界碎片词 {bad}：{terms}"
+
+
+# ------------------------------------------------- Build 第 3 轮：整段主题边界回归（评审补充）
+@pytest.mark.parametrize("doc_text", [
+    # 评审原例：文档讲「护照类型」分类，不是「和尚护照」这件事的规定
+    "和尚护照类型有哪些？审核和注册路径 14 年。",
+    # 更长复合概念同理：「和尚护照类型说明」里嵌了「和尚护照」，但讲仍是分类说明
+    "和尚护照类型说明：按寺院所属地区分为三类，审批路径各不同。",
+])
+def test_offline_substring_topic_in_other_topic_gives_refusal(
+        app_client, admin_headers, offline_llm, doc_text):
+    """「和尚护照」只是更长主题「和尚护照类型」的子串时，不算问「和尚护照」的实质命中。"""
+    kb = _single_doc_kb(app_client, admin_headers, "说明.md", f"# 说明\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, "和尚护照？")
+    content = data["content"]
+
+    assert data["insufficient"] is True, f"子串撞上其它主题不能输出抽取片段：{content[:200]}"
+    assert data["refusal_reason"]
+    _assert_structured_refusal(content)
+    assert "审核和注册路径" not in content and "寺院所属地区" not in content
+
+
+@pytest.mark.parametrize("question, doc_text", [
+    ("和尚护照类型有哪些？", "和尚护照亮灯，证件其他说明。"),
+    # 同机制变体：主题中间被其它实义字隔开，残余字里即使混有「有 / 的 / 在」等字也不能跳字拼接命中
+    ("护照领取条件是什么？", "护照的领取条件已另行张贴。"),
+    ("住宿上限是多少？", "住宿的上限标准另行通知。"),
+])
+def test_offline_segment_with_gap_characters_does_not_match(
+        app_client, admin_headers, offline_llm, question, doc_text):
+    """实质短语段中间隔着非连续字时，不能靠忽略中间残余字强行拼出命中。"""
+    kb = _single_doc_kb(app_client, admin_headers, "通知.md", f"# 通知\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is True, f"段内跳字拼接命中不能输出抽取片段：{content[:200]}"
+    _assert_structured_refusal(content)
+    assert data["refusal_reason"]
+
+
+@pytest.mark.parametrize("question, doc_text", [
+    # 正面对照：文档确实在讲这个主题本身（标题/句首完整出现，或紧接制度类后缀），仍正常抽取
+    ("和尚护照？", "和尚护照说明：首次申领需持寺院证明，审核和注册路径共 14 年。"),
+    ("和尚护照类型有哪些？", "和尚护照类型说明：按用途分为公务与普通两类。"),
+    ("一线城市住宿上限是多少？", "一线城市住宿上限 600 元每晚，其他城市 400 元每晚。"),
+])
+def test_offline_whole_segment_match_still_answers_relevant(
+        app_client, admin_headers, offline_llm, question, doc_text):
+    """整段主题完整出现在证据中（或紧接说明/规定/流程等制度后缀）时保持正常抽取回答。"""
+    kb = _single_doc_kb(app_client, admin_headers, "规定.md", f"# 规定\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is False, f"主题完整相关时不应误拒：{content[:200]}"
+    assert "（离线演示模式：" in content
+    assert "[1]" in content
+    assert not content.startswith(REFUSAL_LEAD)

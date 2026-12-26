@@ -501,8 +501,9 @@ def _looks_like_table_row(text: str) -> bool:
 
 # 提问里的泛词/疑问词/语气词：单独命中它们不代表命中了用户问的主题。
 _QUESTION_FILLERS = (
-    "是多少", "是什么", "什么样", "怎么样", "有没有", "为什么", "请问", "告诉我",
-    "我想知道", "想问一下", "怎么", "怎样", "如何", "什么", "多少", "有没", "是否",
+    "是多少", "是什么", "什么样", "怎么样", "有哪些", "有什么", "有几天", "多长时间",
+    "有没有", "为什么", "请问", "告诉我", "我想知道", "想问一下",
+    "怎么", "怎样", "如何", "什么", "多少", "有没", "是否",
     "能否", "哪些", "哪个", "哪里", "为啥", "没有", "可以", "公司", "员工", "一下",
     "告诉", "知道", "相关", "这个", "那个", "他们", "我们", "你们", "需要", "进行",
     "几天", "几号", "几件", "几次", "还是", "或者", "以及", "吗", "呢", "的", "了",
@@ -519,8 +520,16 @@ _EN_FILLERS = frozenset({
 })
 _SUBQUESTION_SPLIT_RE = re.compile(r"[?？;；,，。!！\n]+")
 _CLAUSE_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-]*|[\u4e00-\u9fff]+")
-# 残余单字若是介词/方位/助词等虚词不算未覆盖的限定条件（如「火星上」的「上」）。
-_RESIDUAL_OK_CHARS = frozenset("的了着么嘛吧啊呢在于从向到里中前有叫算些点与和及或很最都还也就")
+_CN_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
+# 中文短语段的右侧接续：紧跟「类型 / 分类」等类别词时主题已变成另一个概念（如「护照类型」≠「护照」），
+# 明确不算命中；而制度/属性后缀（说明/规定/流程/天数等）与句法连接字（的/按/为/需等）说明仍在讲该主题。
+_CATEGORY_HEADS = ("类型", "种类", "分类", "类别", "品种", "型号", "款式")
+_TOPIC_SUFFIX_RE = re.compile(
+    r"^(?:说明|规定|办法|制度|细则|规范|条例|政策|流程|指引|须知|指南|要求|标准|手续|条件|材料|"
+    r"费用|限额|上限|额度|审核|审批|办理|申请|申领|天数|期限|年限|金额|比例|计算)"
+)
+_TOPIC_LINK_CHARS = frozenset(
+    "的按为是需须由在有可应均都要将会与和及或对向从到共约")
 _QUANTITY_ASK_RE = re.compile(r"多少|几|多久|限额|上限|标准|比例|折扣|费用|金额|天数")
 
 
@@ -562,36 +571,35 @@ def _substantive_terms(text: str) -> list[str]:
     return out
 
 
-def _longest_match_at(seg: str, pos: int, hay: str) -> int:
-    """`seg[pos:]` 在证据原文中最长连续子串的长度（不足 2 字视为未命中，返回 0）。"""
-    for length in range(len(seg) - pos, 1, -1):
-        if seg[pos:pos + length] in hay:
-            return length
-    return 0
-
-
 def _segment_hit(seg: str, hay: str) -> bool:
-    """单个实质短语段是否在证据中被实质覆盖。
+    """单个实质短语段是否作为一个完整主题在证据中出现（零跳字、整段匹配）。
 
-    英文词按词边界匹配；中文段按非重叠最长连续子串对齐，所有没对上的残余字
-    必须是虚词/方位字——因此「财务报销标准」只命中「报销」「标准」却剩下「财务」
-    时判为不相关，不会因为命中局部二字词就输出无关片段。
+    - 英文段：整词匹配（两侧不能是字母数字下划线）；
+    - 中文段：必须在某段连续中文里**完整连续**出现（绝不跳过中间任何字去拼接），
+      且右侧满足中文主题边界：
+        1. 位于中文连续片段末尾（后接标点、空格、数字、英文或文末）；或
+        2. 后接「说明 / 规定 / 流程 / 天数」等制度或属性后缀，或「的 / 按 / 为 / 需」等句法连接字，
+           且**不是**「类型 / 种类 / 分类 / 类别」等类别扩展词。
+      因此「和尚护照」不会撞上「和尚护照类型」，「财务报销标准」也不会只靠片段命中；
+      段内不存在「忽略残余字」的通道，也就不可能被残余字白名单绕过。
     """
     if seg.isascii():
         return re.search(
             r"(?<![a-z0-9_])" + re.escape(seg) + r"(?![a-z0-9_])", hay) is not None
-    residual: list[str] = []
-    pos = 0
-    matched = False
-    while pos < len(seg):
-        length = _longest_match_at(seg, pos, hay)
-        if length >= 2:
-            matched = True
-            pos += length
-        else:
-            residual.append(seg[pos])
-            pos += 1
-    return matched and not any(ch not in _RESIDUAL_OK_CHARS for ch in residual)
+    for run in _CN_RUN_RE.findall(hay):
+        start = 0
+        while True:
+            idx = run.find(seg, start)
+            if idx < 0:
+                break
+            after = run[idx + len(seg):]
+            if not after:
+                return True
+            if not after.startswith(_CATEGORY_HEADS) and (
+                    _TOPIC_SUFFIX_RE.match(after) or after[0] in _TOPIC_LINK_CHARS):
+                return True
+            start = idx + 1
+    return False
 
 
 def _evidence_haystack(ev: retrieval.Evidence) -> str:
@@ -604,9 +612,9 @@ def relevant_evidence_for_question(question: str,
                                    evidence: list[retrieval.Evidence]) -> list[retrieval.Evidence]:
     """按用户原始问题筛选有实质相关性的证据（不依赖补充检索改写词的覆盖率）。
 
-    判据：原始问题去掉泛词/疑问词后的某个子句，其所有实质短语段都在证据标题或
-    正文里实质命中（多段并列须全部命中；单段内部若含未被证据覆盖的限定词也不算）。
-    没有任何子句满足时返回空，由上层走统一结构化拒答。
+    判据：原始问题去掉泛词/疑问词后的某个子句，其所有实质短语段都作为完整主题
+    在证据标题或正文里命中（多段并列须全部命中；单段必须是完整连续出现且不被
+    其它概念后缀吞并）。没有任何子句满足时返回空，由上层走统一结构化拒答。
     """
     clauses = _question_clauses(question)
     if not clauses or not evidence:
