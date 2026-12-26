@@ -21,7 +21,7 @@ from sqlalchemy.orm import aliased
 from .. import config, models
 from ..db import (apply_busy_timeout, is_lock_error, retry_on_locked,
                   run_with_lock_retry, session_scope)
-from . import cost, ingest, llm, taskflow, wiki
+from . import cost, errors as error_text, ingest, llm, taskflow, wiki
 
 log = logging.getLogger("wrk.worker")
 
@@ -315,8 +315,9 @@ def run_once(worker_id: str = "inline") -> bool:
             return True
         except Exception as exc:
             db.rollback()
-            err = f"{exc.__class__.__name__}: {exc}"
-            log.warning("任务 %s 失败：%s", task_id, err)
+            raw_err = f"{exc.__class__.__name__}: {exc}"
+            err = error_text.format_exception(exc)
+            log.warning("任务 %s 失败：%s\n%s", task_id, raw_err, traceback.format_exc())
             owned = db.execute(update(models.Task).where(
                 models.Task.id == task_id, models.Task.status == models.TaskStatus.running.value,
                 models.Task.run_token == run_token,

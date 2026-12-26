@@ -27,18 +27,18 @@
 
 | 项 | 当前值 | 代码依据（文件 + 符号名） | 体检前被写成 |
 | --- | --- | --- | --- |
-| 应用版本 | `1.0.32` | `backend/app/main.py` 的 `VERSION`；`frontend/package.json` 的 `version` | THESIS.md `1.0.0`、HANDOFF.md 首屏 `v1.0.10` |
+| 应用版本 | `1.0.33` | `backend/app/main.py` 的 `VERSION`；`frontend/package.json` 的 `version` | THESIS.md `1.0.0`、HANDOFF.md 首屏 `v1.0.10` |
 | 数据表数量 | **24 张**：`models.py` 声明 23 张 + `schema_migrations` 1 张 | `backend/app/models.py` 的 23 个 `__tablename__`；`backend/app/migrations.py` 的 `_CREATE_TABLE`（原始 SQL 建表，**不进** `Base.metadata`，所以 `create_all()` 不建它）。数法与输出见 `docs/evidence/table-count-2026-11-11.txt` | THESIS.md 19 张；本表旧口径 21 张（`models.py` 实际是 22 张，漏算 1 张，见下方注） |
 | Worker 并发 | **1** | `backend/app/config.py` 的 `WORKER_CONCURRENCY`（`WRK_WORKER_CONCURRENCY` 默认 `"1"`） | `2`（5 份文档） |
 | SQLite 写锁等待 | **三档 3s / 30s / 1s**（见 §1.1） | `backend/app/config.py` 的 `BUSY_TIMEOUT_INTERACTIVE` / `BUSY_TIMEOUT_WORKER` / `BUSY_TIMEOUT_PROGRESS` | 一刀切 `busy_timeout=15000`；DESIGN.md §4.5 又写 `3s` |
 | 拿不到锁的重试次数 | `5`（`WRK_LOCK_RETRY_ATTEMPTS`，兼容别名 `WRK_LOCK_RETRY`） | `backend/app/config.py` 的 `LOCK_RETRY_ATTEMPTS` | 未进文档 |
 | 可调项 | `config.py` 中 **43 个 `WRK_*`** 环境变量（另有若干由 `desktop_entry.py` / `security.py` / `answering.py` 读取） | `backend/app/config.py`；数法与复现命令见 §1.3 | 本表旧口径 38 个；批次三（P1-8）把它写成 41（算式给的是 38 + 5 = 43，属笔误，见下方注）；README §5 漏列 11 个（见 §1.2） |
-| 后端测试基线 | **784 passed, 1 skipped**（见 §2） | 本机实跑，原始输出 `docs/evidence/pytest-baseline.txt`；CI 状态见 §2.1 | 六份文档 8 个互不相同的数字 |
+| 后端测试基线 | **835 passed, 1 skipped**（见 §2） | 本机实跑，原始输出 `docs/evidence/pytest-baseline.txt`；CI 状态见 §2.1 | 六份文档 8 个互不相同的数字 |
 
 > 表里「当前值」一列在批次三（P1-8）逐条回查代码确认，批次五（文档口径收尾）又按代码重数了
 > 可调项条数；D1–D7 的结论在代码里**仍然成立**（`backend/app/config.py` 的
 > `WORKER_CONCURRENCY` 仍是 `1`、`BUSY_TIMEOUT_*` 仍是三档，`backend/app/main.py` 的
-> `VERSION` 已随发版递增到 `1.0.32`，与 §1 表内「应用版本」一致）。
+> `VERSION` 已随发版递增到 `1.0.33`，与 §1 表内「应用版本」一致）。
 > 两处旧口径按代码订正：`models.py` 实际是 **22** 个 `__tablename__`（旧写 21，少算 1 张），
 > 加上 P1-8 新增的 `schema_migrations` 共 **23** 张；P1-11 又新增 `model_prices` 1 张，
 > 现为 **24 张**（§1 表内已更新，重数命令与输出见
@@ -146,12 +146,12 @@ python -c "import re,pathlib;print(len(set(re.findall(r'\bWRK_[A-Z0-9_]+\b', pat
 | 命令 | `python -m pytest backend/tests -q` |
 | 工作目录 | 仓库根目录 |
 | 权威环境（CI） | `windows-latest`、Python 3.13.x、依赖来自 `backend/requirements-dev.txt` + `backend/constraints.txt` |
-| 本次实测环境 | Windows 11（10.0.26200）、Python 3.13.11、pytest 9.2.0、仓库根 `.venv`（按 CONTRIBUTING 用 `https://pypi.org/simple` 重建，依赖同一套锁定文件；v1.0.19 发版门禁也在这个 `.venv` 上整跑，见 `docs/evidence/release-v1.0.19-build.txt` §3） |
+| 本次实测环境 | Windows 11（10.0.26100）、Python 3.13.13、pytest 9.2.0、独立临时 venv（依赖来自 `backend/requirements-dev.txt` + `backend/constraints.txt` 锁定文件） |
 | 数据隔离 | `backend/tests/conftest.py` 用独立临时目录并关闭 Worker 与预热，不污染 `data/` |
-| 当前基线 | **`784 passed, 1 skipped`** |
-| 本次实测 | 「个人 Agent 把思考过程与最终回答分开显示」的本分支工作区（基于已含 v1.0.19 的 `master`），`784 passed, 1 skipped in 143.63s (0:02:23)`（同树另一次实跑 `222.38s`，计数相同） |
-| 独立佐证 | 上一版 `775` 由 `541` 个 `def test_` / `56` 个测试文件 / `83` 个 `parametrize` 展开成 `776` 项；本版 `548` / `56` / `83`：新增 7 条 `def test_`（`test_agent_runtime.py` 5 条推理/回答分区用例、`test_agent_plugins.py` 2 条清单校验），并在 `test_parse_manifest_rejects_bad_fields` 的参数表加 2 行（`answer_item_types` 的两种错法）。`+7 +2 = +9`，`775 + 9 = 784` 与 §2.3 自洽，可用该节同一套命令复核 |
-| CI 状态 | **待验（本分支尚未跑 CI）**：本轮改动 `backend/**`、`frontend/src/**`、`frontend/tests/**`、`docs/**`，五项门禁本机全绿；按 §2.4 第 3 条的例外处理：先记本机实跑，CI artifact 出来后覆盖本行与 §2.2。更早的 CI #33（run `42947552959`，基线 `707` 那棵树）仍是最近一次真跑过 CI 的记录 |
+| 当前基线 | **`835 passed, 1 skipped`** |
+| 本次实测 | v1.0.33 九项问题修复工作区（`kettu/kettu`），`python -m pytest backend/tests -q` 实跑 `835 passed, 1 skipped in 89.94s`（同一代码树另一次全量实跑 `835 passed, 1 skipped in 101.35s`） |
+| 独立佐证 | `pytest --collect-only` 收集到 **836** 项，与 `835 + 1 = 836` 一致；62 个测试文件、591 个 `def test_`、89 个 `@pytest.mark.parametrize` 展开后加上非 parametrize 的多断言展开正好 836 项，可用 §2.3 同一套命令复核 |
+| CI 状态 | **待验（本分支尚未跑 CI）**：本轮改动 `backend/**`、`frontend/src/**`、`frontend/tests/**`、`docs/**`，本机可跑的 CI 门禁（后端 pytest、接口契约 `check:contract`、`typecheck`、`build:web`、`npm test`、`.github/scripts` 单测与 `smoke-release`）均通过；按 §2.4 第 3 条的例外处理：先记本机实跑，CI artifact 出来后覆盖本行与 §2.2。更早的 CI #33（run `42947552959`，基线 `707` 那棵树）仍是最近一次真跑过 CI 的记录 |
 
 > **为什么这里记的是本机数字，而不是 CI artifact**：§2.4 第 3 条要求从 CI artifact 取数，
 > 但本轮改动还没有任何 CI 运行（分支工作区，合并 `origin/master` 后才会触发）。
@@ -167,33 +167,38 @@ python -c "import re,pathlib;print(len(set(re.findall(r'\bWRK_[A-Z0-9_]+\b', pat
 ### 2.2 一次真实运行输出（原文，完整内容见证据文件）
 
 ```
-........................................................................ [  9%]
-........................................................................ [ 18%]
-........................................................................ [ 27%]
-........................................................................ [ 36%]
-........................................................................ [ 45%]
-........................................................................ [ 55%]
-........................................................................ [ 64%]
-....................................s................................... [ 73%]
-........................................................................ [ 82%]
-........................................................................ [ 91%]
-.................................................................        [100%]
-784 passed, 1 skipped in 143.63s (0:02:23)
+........................................................................ [  8%]
+........................................................................ [ 17%]
+........................................................................ [ 25%]
+........................................................................ [ 34%]
+........................................................................ [ 43%]
+........................................................................ [ 51%]
+........................................................................ [ 60%]
+........................................................................ [ 68%]
+........s............................................................... [ 77%]
+........................................................................ [ 86%]
+........................................................................ [ 94%]
+............................................                             [100%]
+835 passed, 1 skipped in 89.94s (0:01:29)
 ```
 
-> 上面是本次实跑的 stdout 原样转录（`pytest -q`，`Out-File -Encoding utf8` 落盘后转成无 BOM 的 UTF-8），
-> `docs/evidence/pytest-baseline.txt` 是同一份内容，共 12 行。**以证据文件为准。**
-> 本机这次实跑另有 1 条 `StarletteDeprecationWarning`，出现在 pytest 单独汇总的 warnings
-> summary 段（来自 `.venv` 里 httpx/starlette 的版本组合，见 §2.3），不是用例失败；
-> 最后一行没有 `N warning`，是因为 `-q` 把警告单列成段，不并进计数行。
+> 上面是本次最终实跑的 stdout 进度与汇总行（共 12 行进度 + 1 行汇总，无 warning），
+> `docs/evidence/pytest-baseline.txt` 是同一份输出（13 行）。中间过程另一次全量跑出现过 1 条第三方
+> `starlette` 的 `StarletteDeprecationWarning`（见 §2.3，汇总行为 `835 passed, 1 skipped, 1 warning in 101.35s`），
+> 该 warning 来自依赖版本提示，不是用例失败。
 
 ### 2.3 数字的来龙去脉
 
-- **784 passed, 1 skipped**：`backend/tests/` 有 **56 个 `test_*.py` + 1 个 `conftest.py`**
-  （共 57 个 `.py`），文件内 **548 个 `def test_`**、**83 个 `@pytest.mark.parametrize`**；
-  参数化展开后正好得到 785 项（784 passed + 1 skipped）。三条分解数字可用同一条命令复核：
+- **835 passed, 1 skipped**：`backend/tests/` 有 **62 个 `test_*.py` + 1 个 `conftest.py`**
+  （共 63 个 `.py`），文件内 **591 个 `def test_`**、**89 个 `@pytest.mark.parametrize`**；
+  参数化展开后由 `--collect-only` 实测共 **836** 项（835 passed + 1 skipped）。三条分解数字可用同一条命令复核：
   `Get-ChildItem backend/tests -Filter 'test_*.py' -Recurse`、
   `Select-String -Pattern '^\s*def test_'`、`Select-String -Pattern '@pytest\.mark\.parametrize'`。
+- **比 `784` 多 51 项的原因（含测试步 `4283719` 的增补）**：本轮九项问题修复的测试步新增 5 个后端测试文件
+  `test_refusal_offline.py`、`test_wiki_locked_rebuild.py`、`test_auth_change_password.py`、
+  `test_friendly_errors.py`、`test_chat_suggestions.py`，覆盖行为规格 R1 / R5 / R6-5 / R8 / R9；
+  Build 步同步了 `test_wiki_input_source_race.py` 中 1 处锁定页状态断言（`needs_review` → `published`，
+  规格 §5 / §11 的产品决定），未删改其它既有用例、未新增 skip。
 - **比上一版（775）多 9 项的原因**：本轮「个人 Agent 把思考过程与最终回答分开显示」
   在 `test_agent_runtime.py` 新增 5 条（推理不进正文、命令项算过程、旧清单兼容、
   只有推理时报「没有最终回答」、思考过程不回放进下一轮提示词），在 `test_agent_plugins.py`

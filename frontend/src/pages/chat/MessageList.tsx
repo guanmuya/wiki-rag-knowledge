@@ -130,10 +130,12 @@ export function MessageBubble({
   message,
   userName,
   onOpenWikiPage,
+  onPickQuestion,
 }: {
   message: ChatMessage
   userName: string
   onOpenWikiPage?: (kbId: number, slug: string) => void
+  onPickQuestion?: (question: string) => void
 }) {
   const isUser = message.role === 'user'
   const evidence = message.evidence ?? []
@@ -141,6 +143,18 @@ export function MessageBubble({
   // 拒答判定只看后端字段：历史消息与当次回答同口径（serializers.message_out 会回填）。
   // 不再用「没有证据」近似猜测——正常回答也可能一次没召回证据。
   const insufficient = message.insufficient ?? false
+  const questionSuggestions = Array.isArray(message.suggestions)
+    ? message.suggestions.filter(
+        (item) => item && item.kind === 'question' && typeof item.question === 'string' && item.question.trim() !== '',
+      )
+    : []
+
+  const handlePickSuggestion = (question: string) => {
+    if (onPickQuestion) onPickQuestion(question)
+    // 直接对当前 DOM 里的输入框赋值事件/聚焦兜底，确保焦点落到「提问输入框」。
+    const el = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="提问输入框"]')
+    el?.focus()
+  }
 
   // 服务端还在生成的回答：离开页面再回来时由它接住「正在生成」，不必等用户刷新。
   if (!isUser && message.status === 'pending') {
@@ -196,6 +210,22 @@ export function MessageBubble({
               insufficient={insufficient}
               onOpenWikiPage={onOpenWikiPage}
             />
+            {questionSuggestions.length > 0 ? (
+              <div className="msg-suggestions" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {questionSuggestions.map((item, idx) => (
+                  <button
+                    key={`${item.kb_name}-${item.question}-${idx}`}
+                    type="button"
+                    className="sample-chip suggestion-chip"
+                    title={`来自知识库：${item.kb_name}`}
+                    aria-label={`${item.question}（来自知识库：${item.kb_name}）`}
+                    onClick={() => handlePickSuggestion(item.question || '')}
+                  >
+                    {item.question}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </>
         )}
       </div>

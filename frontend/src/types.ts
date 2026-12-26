@@ -564,7 +564,7 @@ export type SuggestionKind = 'resource' | 'question'
 /**
  * 拒答时后端附带的单条建议，字段与 `backend/app/services/answering.py`
  * 的 `SuggestionBlock.items` 一一对应（`_resource_items` / `_question_items`）。
- * 本轮前端只对齐类型，不渲染。
+ * `kind === 'question'` 且带 `question` 的条目在问答页渲染为可点击按钮（点击填入输入框）。
  */
 export interface SuggestionItem {
   /** 来源知识库名 */

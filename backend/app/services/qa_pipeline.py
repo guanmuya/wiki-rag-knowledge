@@ -542,6 +542,133 @@ def _partial_note(missing: list[str], retries: int) -> str:
     return "\n".join(lines)
 
 
+def _refusal_result(db: Session, question: str, kbs: list[models.KnowledgeBase],
+                    evidence: list[retrieval.Evidence],
+                    routes: list[retrieval.KbRoute], *,
+                    detail: str, reason: str, call_stats: llm.CallStats,
+                    stream: bool) -> dict:
+    block = answering._suggestion_block(
+        db, kbs, evidence, routes, detail=detail, question=question)
+    yield {"type": "answer_replace", "content": block.text}
+    if stream:
+        yield {"type": "answer", "delta": block.text}
+    return {
+        "content": block.text,
+        "evidence": [ev.to_dict() for ev in evidence],
+        "route": {"kb_routes": [route.to_dict() for route in routes]},
+        "usage": call_stats.as_dict(),
+        "insufficient": True,
+        "citations": {"cited": [], "invalid": [], "citation_ok": True},
+        "suggestions": block.items,
+        "refusal_reason": reason or "现有资料不足以回答这个问题",
+    }
+
+
+def _partial_questions(db: Session, kbs: list[models.KnowledgeBase],
+                       evidence: list[retrieval.Evidence],
+                       question: str) -> list[dict]:
+    """部分回答的建议问题：只给 `kind="question"` 的真实标题问题。"""
+    return answering._question_items(
+        db, kbs, limit=answering.SUGGESTION_LIMIT, skip_question=question)
+
+
+def _refusal_result(db: Session, question: str, kbs: list[models.KnowledgeBase],
+                    evidence: list[retrieval.Evidence],
+                    routes: list[retrieval.KbRoute], *,
+                    detail: str, reason: str, call_stats: llm.CallStats) -> Iterator[dict]:
+    """统一结构化拒答结果：先 `answer_replace` 给出最终正文，再返回最终结果。"""
+    block = answering._suggestion_block(
+        db, kbs, evidence, routes, detail=detail, question=question)
+    yield {"type": "answer_replace", "content": block.text}
+    return {
+        "content": block.text,
+        "evidence": [ev.to_dict() for ev in evidence],
+        "route": {"kb_routes": [route.to_dict() for route in routes]},
+        "usage": call_stats.as_dict(),
+        "insufficient": True,
+        "citations": {"cited": [], "invalid": [], "citation_ok": True},
+        "suggestions": block.items,
+        "refusal_reason": reason or "现有资料不足以回答这个问题",
+    }
+
+
+def _partial_questions(db: Session, kbs: list[models.KnowledgeBase],
+                       question: str) -> list[dict]:
+    """部分回答的建议问题：只给 `kind="question"` 的真实标题问题。"""
+    return answering._question_items(
+        db, kbs, limit=answering.SUGGESTION_LIMIT, skip_question=question)
+
+
+def _offline_answer(db: Session, question: str, kbs: list[models.KnowledgeBase],
+                    evidence: list[retrieval.Evidence],
+                    routes: list[retrieval.KbRoute], plan: RoutePlan,
+                    evaluation: Evaluation, retries: int,
+                    missing_display: list[str], *,
+                    call_stats: llm.CallStats) -> Iterator[dict]:
+    """离线抽取路径：按**原始问题**判相关性，无关不列片段，部分相关只引相关证据。
+
+    不消费补充检索改写查询的覆盖率，避免「公司 / 标准」等常见词把无关片段判成
+    「证据充分」或「首轮不足、重试后翻转充分」。抽取正文一次性在末尾产出，拒答则
+    只通过 `answer_replace` 给出，绝不先推无关片段再替换。
+    """
+    rel_ev = answering.relevant_evidence_for_question(question, evidence)
+    if not rel_ev:
+        notes = answering._route_notes(routes)
+        detail = "\n\n".join(notes)
+        return (yield from _refusal_result(
+            db, question, kbs, evidence, routes, detail=detail,
+            reason="检索结果与问题缺乏实质相关性，离线抽取未找到可依据内容",
+            call_stats=call_stats))
+
+    # 只保留与原始问题实质相关的证据，并重排引用编号，保证 [n] 与右侧证据面板一致。
+    used_ev = rel_ev[:4]
+    text = answering._extractive_answer(
+        question, used_ev, reason=call_stats.offline_reason)
+    citations = answering._citation_check(text, used_ev)
+
+    # 收集本轮及首轮缺失的子问题，再逐个核对它是否真的在相关证据里找不到实质内容；
+    # 单个子问题（如「加班餐补」）在证据里不存在时会被列为缺口，而完整原问题已判
+    # 相关时不会因为个别泛词未命中就把整题降成「部分回答」。
+    candidate_missing = list(missing_display or evaluation.missing_queries or plan.queries)
+    missing_items: list[str] = []
+    for q in candidate_missing:
+        q_clean = _clean_question(q)
+        if (q_clean and q_clean not in missing_items
+                and not answering.relevant_evidence_for_question(q_clean, used_ev)):
+            missing_items.append(q_clean)
+    # 多子问题时把「和/与」连接的并列子主题也检查一下（如「住宿标准和加班餐补」）。
+    if not missing_items and plan.mode != "multi_query":
+        for sub in re.split(r"[和与及、]+", question):
+            sub_clean = sub.strip(" 。？?，,的是多少标准规定")
+            if (len(sub_clean) >= 3 and len(sub_clean) <= 20
+                    and sub_clean not in missing_items
+                    and not answering.relevant_evidence_for_question(sub_clean, used_ev)):
+                missing_items.append(sub_clean)
+
+    note = _partial_note(missing_items, retries)
+    insufficient = bool(note)
+    refusal_reason = ""
+    suggestions: list[dict] = []
+    if note:
+        text = text.rstrip() + note
+        insufficient = True
+        refusal_reason = (f"补充检索 {retries} 次后仍有证据缺口" if retries
+                          else "部分子问题在现有资料中缺少依据")
+        suggestions = _partial_questions(db, kbs, question)
+
+    yield {"type": "answer", "delta": text}
+    return {
+        "content": text,
+        "evidence": [ev.to_dict() for ev in used_ev],
+        "route": {"kb_routes": [route.to_dict() for route in routes]},
+        "usage": call_stats.as_dict(),
+        "insufficient": insufficient,
+        "citations": citations,
+        "suggestions": suggestions,
+        "refusal_reason": refusal_reason,
+    }
+
+
 def _generate_answer(db: Session, question: str, kbs: list[models.KnowledgeBase],
                      evidence: list[retrieval.Evidence],
                      routes: list[retrieval.KbRoute], plan: RoutePlan,
@@ -550,18 +677,12 @@ def _generate_answer(db: Session, question: str, kbs: list[models.KnowledgeBase]
                      call_stats: llm.CallStats,
                      cfg_override: models.ModelConfig | None,
                      stream: bool) -> Iterator[dict]:
-    """生成回答，逐段产出 answer 事件，返回与旧 `answer()` 同形的结果字典。"""
+    """生成回答，逐段产出事件，返回与旧 `answer()` 同形的结果字典。"""
     if not evidence:
-        block = answering._suggestion_block(
-            db, kbs, [], routes,
-            detail="\n".join(answering._route_notes(routes)), question=question)
-        return {
-            "content": block.text, "evidence": [], "route": {},
-            "usage": call_stats.as_dict(), "insufficient": True,
-            "citations": {"cited": [], "invalid": [], "citation_ok": True},
-            "suggestions": block.items,
-            "refusal_reason": "检索没有命中任何证据",
-        }
+        detail = "\n".join(answering._route_notes(routes))
+        return (yield from _refusal_result(
+            db, question, kbs, [], routes, detail=detail,
+            reason="检索没有命中任何证据", call_stats=call_stats))
 
     context = retrieval.build_context(evidence)
     prompt_lines = [
@@ -587,6 +708,7 @@ def _generate_answer(db: Session, question: str, kbs: list[models.KnowledgeBase]
     ]
 
     parts: list[str] = []
+    degrade_to_offline = False
     if stream:
         try:
             for delta in llm.chat_stream(db, messages, temperature=0.2,
@@ -598,12 +720,11 @@ def _generate_answer(db: Session, question: str, kbs: list[models.KnowledgeBase]
             detail = llm.public_error(exc)
             call_stats.add_note(f"流式生成中断：{detail}")
             if not parts:
+                degrade_to_offline = True
                 call_stats.mode = "offline"
                 call_stats.offline_reason = _offline_reason(exc)
-                text = answering._extractive_answer(
-                    question, evidence, reason=call_stats.offline_reason)
-                parts.append(text)
-                yield {"type": "answer", "delta": text}
+                if call_stats.offline_reason:
+                    call_stats.add_note(f"生成模型调用失败：{call_stats.offline_reason}，已回退离线抽取")
     else:
         try:
             text = llm.chat(db, messages, temperature=0.2, max_tokens=1500,
@@ -613,17 +734,26 @@ def _generate_answer(db: Session, question: str, kbs: list[models.KnowledgeBase]
         except llm.ModelUnavailable as exc:
             call_stats.mode = "offline"
             call_stats.offline_reason = _offline_reason(exc)
-            detail = llm.public_error(exc)
-            call_stats.add_note(f"生成模型不可用：{detail}")
+            degrade_to_offline = True
+            if call_stats.offline_reason:
+                call_stats.add_note(f"生成模型不可用：{call_stats.offline_reason}")
+            else:
+                call_stats.add_note("未配置生成模型，使用离线抽取式回答")
+
     text = "".join(parts).strip()
-    if not text:
+    if not text and not degrade_to_offline:
+        degrade_to_offline = True
         call_stats.mode = "offline"
-        if not call_stats.offline_reason:
-            call_stats.offline_reason = "生成模型返回空内容"
+        call_stats.offline_reason = call_stats.offline_reason or "模型调用失败"
         call_stats.add_note("生成结果为空，已回退抽取式回答")
-        text = answering._extractive_answer(
-            question, evidence, reason=call_stats.offline_reason)
-        yield {"type": "answer", "delta": text}
+
+    if degrade_to_offline:
+        # 未配置模型（ModelNotConfigured）时 offline_reason 保持为空，正文抬头写「未调用生成模型」；
+        # 调用失败时 offline_reason 为公开错误类别（如「供应商返回 429」）。
+        call_stats.mode = "offline"
+        return (yield from _offline_answer(
+            db, question, kbs, evidence, routes, plan, evaluation, retries,
+            missing_display, call_stats=call_stats))
 
     citations = answering._citation_check(text, evidence)
     refusal_reason = answering._refusal_verdict(text, citations)
@@ -635,18 +765,16 @@ def _generate_answer(db: Session, question: str, kbs: list[models.KnowledgeBase]
         notes = answering._route_notes(routes)
         if notes:
             detail_parts.append("\n".join(notes))
-        block = answering._suggestion_block(
-            db, kbs, evidence, routes,
-            detail="\n\n".join(part for part in detail_parts if part),
-            question=question)
-        text = block.text
-        suggestions = block.items
-        yield {"type": "answer_replace", "content": text}
-    elif evaluation.missing_queries:
+        detail = "\n\n".join(part for part in detail_parts if part)
+        result = yield from _refusal_result(
+            db, question, kbs, evidence, routes, detail=detail,
+            reason=refusal_reason, call_stats=call_stats)
+        # 模型已输出的依据句带引用时，citations 仍如实反映原引用供审计，但不进拒答正文。
+        result["citations"] = citations
+        return result
+
+    if evaluation.missing_queries:
         # 部分回答：保留模型已经答出的内容，再补一段「哪些没找到」。
-        # 不把它替换成整块拒答文案，否则用户拿不到已经能回答的那部分。
-        # 优先展示第一轮评估里的原始缺失查询；重写后的查询可能是一串检索词，
-        # 直接贴给用户看不懂。
         note = _partial_note(missing_display or evaluation.missing_queries, retries)
         if note:
             text = text.rstrip() + note
@@ -654,8 +782,7 @@ def _generate_answer(db: Session, question: str, kbs: list[models.KnowledgeBase]
         insufficient = True
         refusal_reason = (f"补充检索 {retries} 次后仍有证据缺口" if retries
                           else "检索后仍有证据缺口")
-        suggestions = answering._question_items(
-            db, kbs, limit=answering.SUGGESTION_LIMIT, skip_question=question)
+        suggestions = _partial_questions(db, kbs, question)
 
     return {
         "content": text,

@@ -140,7 +140,10 @@ export default function SetupPage() {
           <Field label="企业名称">
             <TextInput
               value={orgName}
-              onChange={(e) => setOrgName(e.target.value)}
+              onChange={(e) => {
+                setOrgName(e.target.value)
+                setError('')
+              }}
               placeholder="例如：某某科技有限公司"
               maxLength={64}
               autoFocus
@@ -149,7 +152,10 @@ export default function SetupPage() {
           <Field label="管理员用户名" required>
             <TextInput
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                setError('')
+              }}
               placeholder="至少 3 个字符"
               autoComplete="username"
             />
@@ -157,7 +163,10 @@ export default function SetupPage() {
           <Field label="显示名称">
             <TextInput
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                setDisplayName(e.target.value)
+                setError('')
+              }}
               placeholder="可留空，默认「系统管理员」"
             />
           </Field>
@@ -165,7 +174,10 @@ export default function SetupPage() {
             <TextInput
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError('')
+              }}
               placeholder="请设置密码"
               autoComplete="new-password"
             />
@@ -185,7 +197,10 @@ export default function SetupPage() {
             <TextInput
               type="password"
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              onChange={(e) => {
+                setConfirm(e.target.value)
+                setError('')
+              }}
               placeholder="再次输入密码"
               autoComplete="new-password"
             />

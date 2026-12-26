@@ -379,7 +379,10 @@ export default function UsersPage() {
           <Field label="用户名" required hint="登录账号，创建后不可修改">
             <TextInput
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                setCreateError('')
+              }}
               placeholder="例如：zhangsan"
               autoFocus
             />
@@ -387,7 +390,10 @@ export default function UsersPage() {
           <Field label="显示名">
             <TextInput
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                setDisplayName(e.target.value)
+                setCreateError('')
+              }}
               placeholder="例如：张三"
             />
           </Field>
@@ -395,12 +401,18 @@ export default function UsersPage() {
             <TextInput
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setCreateError('')
+              }}
               autoComplete="new-password"
             />
           </Field>
           <Field label="角色" required>
-            <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            <Select value={role} onChange={(e) => {
+              setRole(e.target.value as Role)
+              setCreateError('')
+            }}>
               <option value="employee">普通员工</option>
               <option value="admin">管理员</option>
             </Select>
@@ -419,7 +431,10 @@ export default function UsersPage() {
                     <div className={`grant-row ${g ? 'on' : ''}`} key={kb.id}>
                       <Checkbox
                         checked={Boolean(g)}
-                        onChange={() => toggleGrant(kb.id)}
+                        onChange={() => {
+                          toggleGrant(kb.id)
+                          setCreateError('')
+                        }}
                         aria-label={`授权 ${kb.name}`}
                       />
                       <span className="grant-name" title={kb.name}>
@@ -428,7 +443,10 @@ export default function UsersPage() {
                       {g ? (
                         <Select
                           value={g.level}
-                          onChange={(e) => setGrantLevel(kb.id, e.target.value as GrantLevel)}
+                          onChange={(e) => {
+                            setGrantLevel(kb.id, e.target.value as GrantLevel)
+                            setCreateError('')
+                          }}
                           aria-label={`${kb.name} 的权限级别`}
                         >
                           <option value="read">可读</option>
@@ -464,10 +482,16 @@ export default function UsersPage() {
       >
         {editError ? <div className="login-error">{editError}</div> : null}
         <Field label="显示名">
-          <TextInput value={editDisplay} onChange={(e) => setEditDisplay(e.target.value)} />
+          <TextInput value={editDisplay} onChange={(e) => {
+            setEditDisplay(e.target.value)
+            setEditError('')
+          }} />
         </Field>
         <Field label="角色">
-          <Select value={editRole} onChange={(e) => setEditRole(e.target.value as Role)}>
+          <Select value={editRole} onChange={(e) => {
+            setEditRole(e.target.value as Role)
+            setEditError('')
+          }}>
             <option value="employee">普通员工</option>
             <option value="admin">管理员</option>
           </Select>
@@ -475,7 +499,10 @@ export default function UsersPage() {
         <Field label="状态">
           <Select
             value={editStatus}
-            onChange={(e) => setEditStatus(e.target.value as UserStatus)}
+            onChange={(e) => {
+              setEditStatus(e.target.value as UserStatus)
+              setEditError('')
+            }}
             disabled={editTarget?.id === me?.id}
           >
             <option value="active">正常</option>
@@ -572,7 +599,10 @@ export default function UsersPage() {
           <TextInput
             type="password"
             value={resetPwd}
-            onChange={(e) => setResetPwd(e.target.value)}
+            onChange={(e) => {
+              setResetPwd(e.target.value)
+              setResetError('')
+            }}
             autoComplete="new-password"
             autoFocus
           />

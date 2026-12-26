@@ -332,6 +332,29 @@ def _effective_model_id(db: Session, cfg: models.ModelConfig | None) -> int | No
     return resolved[0].id if resolved else None
 
 
+@router.get("/chat/suggestions")
+def chat_suggestions(db: Session = Depends(get_db),
+                     user: models.User = Depends(get_current_user)):
+    """首页「试着问」建议：仅从当前用户可访问知识库的真实标题生成，不回退演示问题。
+
+    权限与 `/api/kbs` 一致（管理员全部；员工仅被授权 read/manage 的库）；
+    待改密账号由 `get_current_user` 统一以 403 拦截。
+    """
+    if user.role == models.Role.admin.value:
+        kbs = db.execute(
+            select(models.KnowledgeBase).order_by(models.KnowledgeBase.id.desc())
+        ).scalars().all()
+    else:
+        kbs = db.execute(
+            select(models.KnowledgeBase)
+            .join(models.KbGrant, models.KbGrant.kb_id == models.KnowledgeBase.id)
+            .where(models.KbGrant.user_id == user.id)
+            .order_by(models.KnowledgeBase.id.desc())
+        ).scalars().all()
+    items = answering._question_items(db, list(kbs), limit=answering.SUGGESTION_LIMIT)
+    return {"items": items, "total": len(items)}
+
+
 @router.get("/chat/models")
 def list_chat_models(db: Session = Depends(get_db),
                      user: models.User = Depends(get_current_user)):

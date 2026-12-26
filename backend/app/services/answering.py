@@ -64,6 +64,7 @@ REFUSAL_MARKERS = (
     "没有相关资料",
     "无相关资料",
     "没有相关记录",
+    "只提到",
     "无法回答",
     "无法确定",
     "无法提供",
@@ -149,32 +150,53 @@ def _refusal_verdict(text: str, citations: dict) -> str:
     return ""
 
 
+# 可以整句剥掉的「纯拒答句式」前缀（不含携带具体缺失对象的「资料里没有…」等）。
+REFUSAL_LEAD_MARKERS = (
+    "现有资料不足以回答这个问题",
+    "现有资料不足以回答该问题",
+    "资料不足以回答这个问题",
+    "资料不足以回答该问题",
+    "不足以回答这个问题",
+    "不足以回答该问题",
+    "资料不足",
+    "没有相关资料",
+    "无相关资料",
+    "没有相关记录",
+    "暂无相关资料",
+    "知识库中没有相关资料",
+    "知识库未收录相关资料",
+)
+
+
 def _strip_refusal_lead(text: str) -> str:
-    """把模型回答开头的拒答句剥掉，只留下「缺什么」的说明。
+    """把模型回答开头的固定拒答句剥掉，只留下「缺什么 / 已给出的依据」说明。
 
     否则拼出来的文案会变成「现有资料不足以回答这个问题。现有资料不足以回答这个问题。」。
+    注意：只剥纯拒答句式；「资料里没有提到加班餐补」这类带具体缺失对象的句子要保留。
     """
     body = (text or "").strip()
-    for _ in range(3):
+    for _ in range(4):
         stripped = _strip_lead_noise(body)
-        cut = False
-        for marker in REFUSAL_MARKERS:
-            idx = stripped.find(marker)
-            if idx != 0:
+        cut_to = None
+        for marker in REFUSAL_LEAD_MARKERS:
+            if not stripped.startswith(marker):
                 continue
-            end = len(stripped)
-            for sep in ("。", "！", "？", "\n"):
-                pos = stripped.find(sep, idx)
-                if pos != -1:
-                    end = min(end, pos + 1)
-            rest = stripped[end:].lstrip()
-            if rest != stripped:
-                body = rest
-                cut = True
+            tail = stripped[len(marker):]
+            # 前缀后面紧跟分隔符（或已到句尾）才整句剥掉；否则只剥前缀本身，
+            # 保留紧随其后的「：缺少 XX」之类的实质内容。
+            if tail and tail[0] not in "。！？!?\n，,：:；; ":
+                cut_to = len(marker)
+            else:
+                m = re.search(r"[。！？!?\n]", tail)
+                cut_to = len(marker) + (m.end() if m else len(tail))
             break
-        if not cut:
+        if cut_to is None:
             break
-    return body.strip()
+        rest = stripped[cut_to:].lstrip(" ，,：:；;\n")
+        if rest == stripped:
+            break
+        body = rest
+    return body.replace(REFUSAL_LEAD, " ").strip()
 
 
 # ------------------------------------------------------------------ 建议来源
@@ -255,88 +277,180 @@ def _topic_to_question(topic: str) -> str:
     return f"关于「{t}」，资料里是怎么规定的？"
 
 
+def _per_kb_rows(db: Session, kb_ids: list[int], stmt_factory, per_kb_limit: int) -> list[tuple[int, str]]:
+    """按 `kb_ids` 给定顺序逐库查询标题候选，库内按自然顺序排列。
+
+    调用方传入的 `kb_ids` 顺序即优先级（如首页建议按最新创建的知识库优先），
+    避免全局按 `kb_id` 升序排序时只有最早创建的几个库能出现在建议里。
+    """
+    out: list[tuple[int, str]] = []
+    for kb_id in kb_ids:
+        rows = db.execute(stmt_factory(kb_id).limit(per_kb_limit)).all()
+        out.extend((r[0], r[1] or "") for r in rows)
+    return out
+
+
 def _wiki_page_titles(db: Session, kb_ids: list[int], limit: int) -> list[tuple[int, str]]:
     if not kb_ids or limit <= 0:
         return []
-    rows = db.execute(
-        select(models.WikiPage.kb_id, models.WikiPage.title).where(
-            models.WikiPage.kb_id.in_(kb_ids),
-            models.WikiPage.status != models.WikiPageStatus.draft.value,
-            models.WikiPage.current_version_id.is_not(None),
-            wiki_visibility.visible_page(),
-        ).order_by(models.WikiPage.order_index, models.WikiPage.id).limit(limit)
-    ).all()
-    return [(r[0], r[1] or "") for r in rows]
+
+    def stmt(kb_id: int):
+        return (
+            select(models.WikiPage.kb_id, models.WikiPage.title).where(
+                models.WikiPage.kb_id == kb_id,
+                models.WikiPage.status != models.WikiPageStatus.draft.value,
+                models.WikiPage.current_version_id.is_not(None),
+                wiki_visibility.visible_page(),
+            ).order_by(models.WikiPage.order_index, models.WikiPage.id)
+        )
+
+    return _per_kb_rows(db, kb_ids, stmt, limit)
 
 
 def _wiki_section_topics(db: Session, kb_ids: list[int], limit: int) -> list[tuple[int, str]]:
     if not kb_ids or limit <= 0:
         return []
-    live = select(models.WikiPage.current_version_id).where(
-        models.WikiPage.kb_id.in_(kb_ids),
-        models.WikiPage.status != models.WikiPageStatus.draft.value,
-        models.WikiPage.current_version_id.is_not(None),
-        wiki_visibility.visible_page(),
-    )
-    rows = db.execute(
-        select(models.WikiSection.kb_id, models.WikiSection.heading_path).where(
-            models.WikiSection.kb_id.in_(kb_ids),
-            models.WikiSection.page_version_id.in_(live),
-            models.WikiSection.heading_path != "",
-        ).order_by(models.WikiSection.page_id, models.WikiSection.ordinal).limit(limit)
-    ).all()
-    return [(r[0], r[1] or "") for r in rows]
+
+    def stmt(kb_id: int):
+        live = select(models.WikiPage.current_version_id).where(
+            models.WikiPage.kb_id == kb_id,
+            models.WikiPage.status != models.WikiPageStatus.draft.value,
+            models.WikiPage.current_version_id.is_not(None),
+            wiki_visibility.visible_page(),
+        )
+        return (
+            select(models.WikiSection.kb_id, models.WikiSection.heading_path).where(
+                models.WikiSection.kb_id == kb_id,
+                models.WikiSection.page_version_id.in_(live),
+                models.WikiSection.heading_path != "",
+            ).order_by(models.WikiSection.page_id, models.WikiSection.ordinal)
+        )
+
+    return _per_kb_rows(db, kb_ids, stmt, limit)
 
 
 def _chunk_topics(db: Session, kb_ids: list[int], limit: int) -> list[tuple[int, str]]:
     if not kb_ids or limit <= 0:
         return []
-    rows = db.execute(
-        select(models.Chunk.kb_id, models.Chunk.heading)
-        .join(models.Document, models.Document.id == models.Chunk.doc_id).where(
-            models.Chunk.kb_id.in_(kb_ids),
-            models.Document.deleted.is_(False),
-            models.Chunk.heading != "",
-        ).order_by(models.Chunk.kb_id, models.Chunk.ordinal).limit(limit * 4)
-    ).all()
-    return [(r[0], r[1] or "") for r in rows]
+
+    def stmt(kb_id: int):
+        return (
+            select(models.Chunk.kb_id, models.Chunk.heading)
+            .join(models.Document, models.Document.id == models.Chunk.doc_id).where(
+                models.Chunk.kb_id == kb_id,
+                models.Document.deleted.is_(False),
+                models.Chunk.heading != "",
+            ).order_by(models.Chunk.doc_id, models.Chunk.ordinal, models.Chunk.id)
+        )
+
+    # 每个库多取一些候选（主题去重后仍可能不够），保持各库按传入顺序、库内按文档顺序。
+    return _per_kb_rows(db, kb_ids, stmt, max(limit * 4, 20))
+
+
+def _topics_from_evidence(db: Session, kbs: list[models.KnowledgeBase],
+                          evidence: list[retrieval.Evidence], *, limit: int,
+                          skip_question: str = "") -> list[dict]:
+    """优先从本次命中证据所在文档的其它真实分块标题里补建议主题。
+
+    用于多子问题部分回答等场景：库内前几篇文档的标题若恰好与本次原问题相同
+    被跳过，命中证据所属文档的后续小节标题能提供更贴题的真实建议。
+    """
+    if limit <= 0 or not evidence:
+        return []
+    name_of = {kb.id: kb.name for kb in kbs}
+    doc_ids = list(dict.fromkeys(ev.doc_id for ev in evidence if ev.doc_id))[:8]
+    candidates: list[tuple[int, str]] = []
+    if doc_ids:
+        rows = db.execute(
+            select(models.Chunk.kb_id, models.Chunk.heading, models.Chunk.doc_id)
+            .join(models.Document, models.Document.id == models.Chunk.doc_id).where(
+                models.Chunk.doc_id.in_(doc_ids),
+                models.Document.deleted.is_(False),
+                models.Chunk.heading != "",
+            ).order_by(models.Chunk.doc_id, models.Chunk.ordinal, models.Chunk.id)
+        ).all()
+        candidates = [(r[0], r[1] or "") for r in rows]
+
+    out: list[dict] = []
+    seen_topic: set[str] = set()
+    seen_question: set[str] = set()
+    skip = (skip_question or "").strip()
+    for kb_id, raw in candidates:
+        if len(out) >= limit:
+            break
+        topic = _topic_label(raw)
+        if len(topic) < 2 or len(topic) > 40 or topic in seen_topic:
+            continue
+        question = _topic_to_question(topic)
+        if not question or question in seen_question or question == skip:
+            continue
+        seen_topic.add(topic)
+        seen_question.add(question)
+        out.append({
+            "kb_name": name_of.get(kb_id, ""),
+            "kind": "question",
+            "title": topic,
+            "question": question,
+        })
+    return out
 
 
 def _question_items(db: Session, kbs: list[models.KnowledgeBase], *, limit: int,
                     skip_question: str = "") -> list[dict]:
-    """从库内真实标题生成建议问题：Wiki 页面标题 → Wiki 章节 → 分块 heading。
+    """从库内真实标题生成建议问题。
 
-    顺序即优先级：页面标题最像「一个可问的主题」，分块 heading 只是兜底。
+    单库内优先级：Wiki 页面标题 → Wiki 章节 → 分块 heading（页面标题最像可问的主题）。
+    多库时先为每个库各自按上述优先级排出主题队列，再跨库轮转挑选，避免早创建的
+    Wiki 库把所有名额占满、导致其它可访问知识库完全不出现在建议里。
     """
     if limit <= 0 or not kbs:
         return []
     kb_ids = [kb.id for kb in kbs]
     name_of = {kb.id: kb.name for kb in kbs}
+    skip = (skip_question or "").strip()
+
+    # 每个知识库各自的有序去重主题列表（不跨库去重，最后再统一去重）。
+    per_kb_topics: list[list[tuple[int, str]]] = []
+    for kid in kb_ids:
+        seen_local: set[str] = set()
+        queue: list[tuple[int, str]] = []
+        for fetch in (_wiki_page_titles, _wiki_section_topics, _chunk_topics):
+            for kb_id, raw in fetch(db, [kid], max(limit, SUGGESTION_LIMIT) * 4):
+                topic = _topic_label(raw)
+                if len(topic) < 2 or len(topic) > 40 or topic in seen_local:
+                    continue
+                seen_local.add(topic)
+                queue.append((kb_id, topic))
+        per_kb_topics.append(queue)
+
     out: list[dict] = []
     seen_topic: set[str] = set()
     seen_question: set[str] = set()
-    skip = (skip_question or "").strip()
-
-    for fetch in (_wiki_page_titles, _wiki_section_topics, _chunk_topics):
-        if len(out) >= limit:
-            break
-        for kb_id, raw in fetch(db, kb_ids, limit * 2):
+    cursors = [0] * len(per_kb_topics)
+    while len(out) < limit:
+        added = False
+        for i, queue in enumerate(per_kb_topics):
+            while cursors[i] < len(queue):
+                kb_id, topic = queue[cursors[i]]
+                cursors[i] += 1
+                question = _topic_to_question(topic)
+                if (topic in seen_topic or not question
+                        or question in seen_question or question == skip):
+                    continue
+                seen_topic.add(topic)
+                seen_question.add(question)
+                out.append({
+                    "kb_name": name_of.get(kb_id, ""),
+                    "kind": "question",
+                    "title": topic,
+                    "question": question,
+                })
+                added = True
+                break
             if len(out) >= limit:
                 break
-            topic = _topic_label(raw)
-            if len(topic) < 2 or len(topic) > 40 or topic in seen_topic:
-                continue
-            question = _topic_to_question(topic)
-            if not question or question in seen_question or question == skip:
-                continue
-            seen_topic.add(topic)
-            seen_question.add(question)
-            out.append({
-                "kb_name": name_of.get(kb_id, ""),
-                "kind": "question",
-                "title": topic,
-                "question": question,
-            })
+        if not added:
+            break
     return out[:limit]
 
 
@@ -385,6 +499,62 @@ def _looks_like_table_row(text: str) -> bool:
     return s.count("|") >= 3 or bool(re.match(r"^\|?[\s:\-]*\|", s))
 
 
+# 提问里的泛词/疑问词/语气词：单独命中它们不代表命中了用户问的主题。
+_QUESTION_FILLERS = {
+    "公司", "怎么", "怎样", "如何", "什么", "没有", "可以", "多少", "有没", "请问",
+    "一下", "告诉", "知道", "是否", "能否", "哪些", "哪个", "哪里", "为啥", "为什么",
+    "是多少", "是什么", "是多少", "是多", "准是", "么样", "什么样", "还是", "或者",
+    "以及", "这个", "那个", "他们", "我们", "你们", "需要", "进行", "相关", "的", "了",
+    "吗", "呢", "the", "and", "for", "with", "that", "this", "from", "are", "was",
+    "were", "will", "have", "has", "not", "can", "could", "would", "is", "it", "to",
+    "of", "in", "on",
+}
+_QUANTITY_ASK_RE = re.compile(r"多少|几|多久|限额|上限|标准|比例|折扣|费用|金额|天数")
+
+
+def _substantive_terms(text: str) -> list[str]:
+    """去掉泛词/疑问词后的实质检索词（保留原始顺序并去重）。"""
+    out: list[str] = []
+    for t in retrieval.query_terms(text or ""):
+        tl = t.lower()
+        if tl in _QUESTION_FILLERS or re.search(r"[吗呢]", tl) or len(tl) < 2:
+            continue
+        if t not in out:
+            out.append(t)
+    return out
+
+
+def _evidence_haystack(ev: retrieval.Evidence) -> str:
+    return " ".join(filter(None, (
+        ev.heading or "", ev.page_title or "", ev.doc_name or "", ev.text or "",
+    ))).lower()
+
+
+def relevant_evidence_for_question(question: str,
+                                   evidence: list[retrieval.Evidence]) -> list[retrieval.Evidence]:
+    """按用户原始问题筛选有实质相关性的证据（不依赖补充检索改写词的覆盖率）。
+
+    去掉「公司 / 怎么 / 什么 / 没有 / 可以」等泛词后，原始问题的实质词语必须命中
+    证据标题或正文：单点短词命中不足以在较长问题里算实质相关（避免「标准」二字
+    把无关报销文档带进「住宿标准」的回答），多个实质词命中或完整词组命中才算。
+    """
+    terms = _substantive_terms(question)
+    if not terms or not evidence:
+        return []
+    out: list[retrieval.Evidence] = []
+    for ev in evidence:
+        hay = _evidence_haystack(ev)
+        hits = sum(1 for t in terms if t.lower() in hay)
+        if len(terms) <= 2:
+            ok = hits >= 1
+        else:
+            strong = any(len(t) >= 3 and t.lower() in hay for t in terms)
+            ok = hits >= 2 or (hits >= 1 and strong)
+        if ok:
+            out.append(ev)
+    return out
+
+
 def _extractive_answer(question: str, evidence: list[retrieval.Evidence],
                        reason: str = "") -> str:
     """离线降级：从证据中抽取最相关句子拼装，不做生成。
@@ -394,7 +564,8 @@ def _extractive_answer(question: str, evidence: list[retrieval.Evidence],
     """
     if not evidence:
         return REFUSAL_LEAD
-    terms = retrieval.query_terms(question)
+    terms = _substantive_terms(question) or retrieval.query_terms(question)
+    want_quantity = bool(_QUANTITY_ASK_RE.search(question or ""))
     if reason:
         header = (f"（离线演示模式：生成模型调用失败 —— {reason}；"
                   "以下内容由检索片段抽取整理）")
@@ -404,15 +575,16 @@ def _extractive_answer(question: str, evidence: list[retrieval.Evidence],
     for idx, ev in enumerate(evidence[:4], start=1):
         sentences = re.split(r"(?<=[。！？；\n])", ev.text)
         scored = []
-        for s in sentences:
+        for order, s in enumerate(sentences):
             s = s.strip()
             if len(s) < 10:
                 continue
             hit = sum(1 for t in terms if t in s)
             if hit:
-                scored.append((hit, s))
-        scored.sort(key=lambda x: -x[0])
-        readable = [(hit, s) for hit, s in scored if not _looks_like_table_row(s)]
+                bonus = 2 if (want_quantity and re.search(r"\d", s)) else 0
+                scored.append((hit + bonus, -order, s))
+        scored.sort(key=lambda x: (-x[0], -x[1]))
+        readable = [(score, s) for score, _o, s in scored if not _looks_like_table_row(s)]
         if readable:
             body = readable[0][1]
         elif scored:

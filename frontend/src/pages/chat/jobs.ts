@@ -105,6 +105,8 @@ export function withJobAnswer(messages: ChatMessage[], job: AskJob): ChatMessage
     latency_ms: res.usage?.latency_ms ?? null,
     kb_ids: job.kbIds,
     insufficient: res.insufficient,
+    suggestions: res.suggestions ?? res.message?.suggestions ?? [],
+    refusal_reason: res.refusal_reason ?? res.message?.refusal_reason ?? '',
     usage: res.usage,
   }
   const existingAnswer = messages.findIndex((message) => message.id === assistant.id)

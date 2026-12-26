@@ -89,9 +89,23 @@ export function formatMs(ms: number | null | undefined): string {
 
 /** 错误对象 → 中文文案。 */
 export function errorText(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message
-  if (typeof err === 'string' && err) return err
+  if (err instanceof Error && err.message) return sanitizeErrorMessage(err.message)
+  if (typeof err === 'string' && err) return sanitizeErrorMessage(err)
   return '操作失败，请稍后重试'
+}
+
+/** 面向用户展示的状态详情/失败原因：把历史遗留异常串映射为友好文案。 */
+export function friendlyErrorDetail(text: string | null | undefined): string {
+  if (!text) return ''
+  return sanitizeErrorMessage(text)
+}
+
+function sanitizeErrorMessage(text: string): string {
+  return text
+    .replace(/RuntimeError:\s*解析后没有可索引的文本/g, '文档内容过短，无法生成有效分块')
+    .replace(/解析后没有可索引的文本/g, '文档内容过短，无法生成有效分块')
+    .replace(/(?:^|(?<=[：:\s（(]))(?:[A-Za-z_][A-Za-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)\s*:\s*/g, '')
+    .trim()
 }
 
 /** 简易轮询 hook：enabled=false 或组件卸载时自动停止。 */

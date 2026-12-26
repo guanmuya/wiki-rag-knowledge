@@ -42,6 +42,7 @@ import type {
   SearchPreviewResponse,
   SettingsModelsResponse,
   SettingsProvidersResponse,
+  SuggestionItem,
   Task,
   UpdateUserPayload,
   UploadResponse,
@@ -687,6 +688,12 @@ export const chatApi = {
   conversations: () => request<Paged<Conversation>>('/conversations'),
   /** 问答页模型下拉：对所有登录用户开放，只返回可用的对话模型。 */
   models: () => request<ChatModelOptions>('/chat/models', { timeoutMs: 6000 }),
+  /** 首页「试着问」建议：来自当前用户可访问知识库的真实标题；失败由调用方隐藏。 */
+  suggestions: () =>
+    request<{ items: SuggestionItem[]; total: number }>('/chat/suggestions', {
+      timeoutMs: 8000,
+      silent403: true,
+    }),
   create: (title: string, kb_ids: number[]) =>
     request<Conversation>('/conversations', { method: 'POST', body: { title, kb_ids } }),
   get: (id: number) => request<ConversationDetail>(`/conversations/${id}`),

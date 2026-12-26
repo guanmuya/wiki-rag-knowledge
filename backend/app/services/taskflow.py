@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from .. import db as db_module, models, serializers
 from ..db import SessionLocal
 from . import cost
+from . import errors as error_text
 
 log = logging.getLogger("wrk.taskflow")
 
@@ -205,7 +206,7 @@ def requeue(db: Session, task: models.Task, *, reason: str = "已重新排队") 
     hist["count"] = int(hist.get("count") or 0) + 1
     hist["previous_attempts"] = int(hist.get("previous_attempts") or 0) + int(task.attempts or 0)
     if task.error:
-        hist["last_error"] = task.error[:500]
+        hist["last_error"] = error_text.normalize_public_error(task.error)[:500]
     # 和 API 输出同一个时间出口：重试历史里的时间也必须是带时区的 UTC
     hist["at"] = serializers.iso(models.utcnow())
     hist["reason"] = reason
@@ -259,7 +260,7 @@ def sync_failure(db: Session, task: models.Task, err: str) -> None:
     知识库不能无条件标 failed：旧版本分块是保留的（新版本成功入库后才下线），
     检索仍能命中；标 failed 会让用户以为整个库不可用而停止提问。
     """
-    detail = (err or "未知错误")[:500]
+    detail = (error_text.normalize_public_error(err) or "处理失败，请重试")[:500]
     if task.doc_version_id:
         ver = db.get(models.DocumentVersion, task.doc_version_id)
         if ver:

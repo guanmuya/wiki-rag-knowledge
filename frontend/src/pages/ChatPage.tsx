@@ -588,6 +588,7 @@ export default function ChatPage() {
                       key={m.id}
                       message={m}
                       onOpenWikiPage={openWikiPage}
+                      onPickQuestion={(q) => setQuestion(q)}
                       userName={user?.display_name || user?.username || '我'}
                     />
                   ))}

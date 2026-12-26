@@ -2,6 +2,7 @@ import {
   Children,
   isValidElement,
   useMemo,
+  useRef,
   type ButtonHTMLAttributes,
   type ChangeEvent,
   type InputHTMLAttributes,
@@ -179,12 +180,21 @@ export function Modal({
   width?: number
   dismissable?: boolean
 }) {
+  const footerNode = footer ? <div className="modal-foot">{footer}</div> : null
+  // Semi Modal 的关闭动画期间仍渲染若干帧；调用方通常在关闭瞬间把状态置 null，
+  // 若直接用当前 title/children 推导文案，就会闪现「另一个弹窗」的标题与正文。
+  // 这里冻结最后一次打开时的标题、正文与底部按钮，直到下次重新打开再更新。
+  const lastOpenContent = useRef({ title, children, footerNode })
+  if (open) {
+    lastOpenContent.current = { title, children, footerNode }
+  }
+  const shown = lastOpenContent.current
   return (
     <SemiModal
       visible={open}
-      title={title}
+      title={open ? title : shown.title}
       onCancel={onClose}
-      footer={footer ? <div className="modal-foot">{footer}</div> : null}
+      footer={open ? footerNode : shown.footerNode}
       width={width}
       centered
       maskClosable={dismissable}
@@ -193,7 +203,7 @@ export function Modal({
       keepDOM={false}
       bodyStyle={{ padding: '20px 24px' }}
     >
-      {children}
+      {open ? children : shown.children}
     </SemiModal>
   )
 }

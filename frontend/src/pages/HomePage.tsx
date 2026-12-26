@@ -32,14 +32,6 @@ import {
 import { setPendingAsk } from './home/pendingAsk'
 import { useHomeData } from './home/useHomeData'
 
-/** 首页建议问题：取自演示语料的真实问题，点一下填进提问框，用户可改后再发。 */
-const SUGGESTIONS = [
-  '去一线城市出差，住宿一晚最多能报多少？',
-  'P0 工单要求多长时间内首次响应？',
-  '试用期转正流程是什么？',
-  '销售代表最多可以打几折？',
-]
-
 /** 近期时间：今天 / 昨天只给时分，更早给月-日，跨年补年份。 */
 function recentTimeLabel(value: string | null | undefined): string {
   const date = parseApiTime(value)
@@ -151,6 +143,8 @@ export default function HomePage() {
     modelsLoading,
     modelsError,
     reloadModels,
+    suggestions,
+    reloadSuggestions,
   } = useHomeData()
 
   const mounted = useRef(true)
@@ -177,7 +171,7 @@ export default function HomePage() {
   )
   const selectedSet = useMemo(() => new Set(selectedKbIds), [selectedKbIds])
   const totalUnits = kbs.reduce((sum, kb) => sum + (kb.stats?.chunk_count ?? 0), 0)
-  const readyCount = kbs.filter((kb) => kb.status === 'ready').length
+  const readyCount = kbs.filter((kb) => kb.status === 'ready' || kb.status === 'partial').length
   const defaultModel = models.find((m) => m.id === modelDefaultId)
   const offlineDetail = offlineCapabilityDetail(meta)
   const canSend = !asking && !kbsLoading && selectedKbIds.length > 0 && question.trim().length > 0
@@ -268,7 +262,7 @@ export default function HomePage() {
       ? '知识库列表暂时不可用'
       : kbs.length === 0
         ? '还没有可用的知识库'
-        : readyCount === kbs.length
+        : kbs.every((kb) => kb.status === 'ready')
           ? `${kbs.length} 个知识库已就绪 · ${formatNumber(totalUnits)} 个索引单元`
           : `${readyCount} 个可用 · 共 ${kbs.length} 个知识库 · ${formatNumber(totalUnits)} 个索引单元`
 
@@ -418,21 +412,24 @@ export default function HomePage() {
             </div>
           ) : null}
 
-          <div className="c-suggest" aria-label="建议问题">
-            <span className="c-suggest-label">试着问</span>
-            {SUGGESTIONS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                className="c-suggest-chip"
-                disabled={asking || kbsLoading || kbs.length === 0}
-                onClick={() => pickSuggestion(item)}
-              >
-                <IconSearch size={13} />
-                {item}
-              </button>
-            ))}
-          </div>
+          {!kbsLoading && !kbsError && kbs.length > 0 && suggestions.length > 0 ? (
+            <div className="c-suggest" aria-label="建议问题">
+              <span className="c-suggest-label">试着问</span>
+              {suggestions.map((item, index) => (
+                <button
+                  key={`${item.kb_name}-${item.title}-${item.question}-${index}`}
+                  type="button"
+                  className="c-suggest-chip"
+                  title={item.kb_name ? `来自知识库：${item.kb_name}` : item.title}
+                  disabled={asking}
+                  onClick={() => pickSuggestion(item.question || '')}
+                >
+                  <IconSearch size={13} />
+                  {item.question}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </section>
 
         <section className="c-section c-sources" aria-labelledby="home-kbs-title" aria-busy={kbsLoading}>
@@ -578,7 +575,10 @@ export default function HomePage() {
       <KbCreateModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={() => reloadKbs()}
+        onCreated={() => {
+          void reloadKbs()
+          void reloadSuggestions()
+        }}
       />
     </div>
   )

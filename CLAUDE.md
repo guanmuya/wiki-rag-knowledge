@@ -14,7 +14,7 @@
 
 每次修改 PR 时按下面清单逐项完成：
 
-1. 版本号 +1（当前为 `1.0.32`，下一版 `1.0.33`），两处必须一致：
+1. 版本号 +1（当前为 `1.0.33`，下一版 `1.0.34`），两处必须一致：
    - `frontend/package.json` 的 `version`
    - `backend/app/main.py` 的 `VERSION`
 2. 新增 `docs/RELEASE_NOTES_v<version>.md`，格式照抄上一版（如 `docs/RELEASE_NOTES_v1.0.32.md`）：

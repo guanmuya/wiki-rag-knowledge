@@ -14,7 +14,7 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import config, models
-from . import chunking, llm, parser, taskflow, wiki
+from . import chunking, errors, llm, parser, taskflow, wiki
 
 log = logging.getLogger("wrk.ingest")
 
@@ -107,7 +107,7 @@ def ingest_version(db: Session, task: models.Task, *, stats: llm.CallStats) -> d
     _set_progress(db, task, "分块", 35)
     units = chunking.split_blocks(parsed.blocks)
     if not units:
-        raise RuntimeError("解析后没有可索引的文本")
+        raise errors.ShortDocumentError(errors.SHORT_DOCUMENT_MESSAGE)
 
     _set_progress(db, task, "向量化", 55)
 
@@ -249,7 +249,7 @@ def ingest_version(db: Session, task: models.Task, *, stats: llm.CallStats) -> d
                 db.rollback()
                 result["wiki_stopped"] = True
             else:
-                result["wiki_error"] = f"{exc.__class__.__name__}: {exc}"
+                result["wiki_error"] = errors.format_exception(exc)
                 kb.status = models.KbStatus.partial.value
                 kb.status_detail = f"分块索引已就绪，Wiki 生成失败：{result['wiki_error']}"
                 db.add(kb)
@@ -363,7 +363,7 @@ def reindex_kb(db: Session, task: models.Task, *, stats: llm.CallStats) -> dict:
                 db.rollback()
                 result["wiki_stopped"] = True
             else:
-                result["wiki_error"] = str(exc)
+                result["wiki_error"] = errors.format_exception(exc)
         finally:
             # 即使执行代次失效，已发生的 Wiki 调用仍需留账。
             phases[models.TaskKind.rebuild_wiki.value] = wiki_stats.as_dict()

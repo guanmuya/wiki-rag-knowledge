@@ -85,7 +85,10 @@ export default function KbCreateModal({
       <Field label="名称" required>
         <TextInput
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value)
+            setFormError('')
+          }}
           placeholder="例如：员工手册"
           maxLength={128}
           autoFocus
@@ -96,13 +99,19 @@ export default function KbCreateModal({
       <Field label="描述">
         <TextArea
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value)
+            setFormError('')
+          }}
           rows={3}
           placeholder="收录内容，例如：公司制度、考勤与假期规定"
         />
       </Field>
       <Field label="模式">
-        <Select value={mode} onChange={(e) => setMode(e.target.value as KbMode)}>
+        <Select value={mode} onChange={(e) => {
+          setMode(e.target.value as KbMode)
+          setFormError('')
+        }}>
           <option value="basic">基础分块 · 按片段检索，即时可用</option>
           <option value="wiki">Wiki 增强 · 入库后生成结构化页面</option>
         </Select>

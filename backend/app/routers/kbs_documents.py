@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from .. import config, models, security, serializers
 from ..db import DB_BUSY_DETAIL, apply_busy_timeout, get_db, is_lock_error
 from ..deps import audit, get_current_user, grant_level
-from ..services import parser, taskflow
+from ..services import errors as error_text, parser, taskflow
 
 router = APIRouter(tags=["knowledge-base"])
 # 日志名与原 `routers/kbs.py` 保持一致，避免拆分改变既有日志检索口径。
@@ -304,7 +304,8 @@ def get_document(doc_id: int, db: Session = Depends(get_db),
     data["versions"] = [{
         "id": v.id, "version_no": v.version_no, "status": v.status,
         "status_label": serializers.TASK_STATUS_LABEL.get(v.status, v.status),
-        "status_detail": v.status_detail, "chunk_count": v.chunk_count,
+        "status_detail": error_text.normalize_public_error(v.status_detail),
+        "chunk_count": v.chunk_count,
         "text_chars": v.text_chars, "checksum": v.checksum[:12],
         "created_at": serializers.iso(v.created_at),
     } for v in versions]

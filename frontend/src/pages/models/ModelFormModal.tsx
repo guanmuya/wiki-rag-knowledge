@@ -137,6 +137,7 @@ export function useModelForm({
     setMEnabled,
     mBusy,
     mError,
+    setMError,
     mParamsOpen,
     setMParamsOpen,
     mParams,
@@ -176,6 +177,7 @@ export function ModelFormModal({
     setMEnabled,
     mBusy,
     mError,
+    setMError,
     mParamsOpen,
     setMParamsOpen,
     mParams,
@@ -205,8 +207,11 @@ export function ModelFormModal({
       {mError ? <div className="login-error">{mError}</div> : null}
       <Field label="供应商" required>
         <Select
-          value={String(mProvider)}
-          onChange={(e) => setMProvider(Number(e.target.value))}
+          value={mProvider}
+          onChange={(e) => {
+            setMProvider(Number(e.target.value))
+            setMError('')
+          }}
           disabled={modelModal !== 'create'}
         >
           {providers.map((p) => (
@@ -219,7 +224,10 @@ export function ModelFormModal({
       <Field label="用途" required>
         <Select
           value={mPurpose}
-          onChange={(e) => setMPurpose(e.target.value as ModelPurpose)}
+          onChange={(e) => {
+            setMPurpose(e.target.value as ModelPurpose)
+            setMError('')
+          }}
           disabled={modelModal !== 'create'}
         >
           <option value="llm">对话模型 llm</option>
@@ -230,19 +238,32 @@ export function ModelFormModal({
       <Field label="模型名" required>
         <TextInput
           value={mModel}
-          onChange={(e) => setMModel(e.target.value)}
+          onChange={(e) => {
+            setMModel(e.target.value)
+            setMError('')
+          }}
           className="mono"
           placeholder="供应商侧的真实模型标识，例如 gpt-4o-mini"
         />
       </Field>
       <Field label="显示名">
-        <TextInput value={mLabel} onChange={(e) => setMLabel(e.target.value)} placeholder="留空则显示模型名，例如：主对话模型" />
+        <TextInput
+          value={mLabel}
+          onChange={(e) => {
+            setMLabel(e.target.value)
+            setMError('')
+          }}
+          placeholder="留空则显示模型名，例如：主对话模型"
+        />
       </Field>
       {mPurpose === 'embedding' ? (
         <Field label="向量维度">
           <TextInput
             value={mDim}
-            onChange={(e) => setMDim(e.target.value.replace(/[^0-9]/g, ''))}
+            onChange={(e) => {
+              setMDim(e.target.value.replace(/[^0-9]/g, ''))
+              setMError('')
+            }}
             placeholder="1536"
             className="mono"
           />
@@ -277,6 +298,7 @@ export function ModelFormModal({
               onChange={(e) => {
                 setMParams(e.target.value)
                 setMParamsError('')
+                setMError('')
               }}
               spellCheck={false}
               placeholder={'{\n  "temperature": 0.2,\n  "max_tokens": 1500\n}'}
@@ -315,10 +337,10 @@ export function ModelFormModal({
         ) : null}
       </div>
       <div className="row" style={{ gap: 18, marginTop: 4 }}>
-        <Checkbox checked={mDefault} onChange={(e) => setMDefault(Boolean(e.target.checked))}>
+        <Checkbox checked={mDefault} onChange={(e) => { setMDefault(Boolean(e.target.checked)); setMError('') }}>
           设为该用途默认模型
         </Checkbox>
-        <Checkbox checked={mEnabled} onChange={(e) => setMEnabled(Boolean(e.target.checked))}>
+        <Checkbox checked={mEnabled} onChange={(e) => { setMEnabled(Boolean(e.target.checked)); setMError('') }}>
           启用
         </Checkbox>
       </div>
