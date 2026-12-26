@@ -499,46 +499,71 @@ def _looks_like_table_row(text: str) -> bool:
     return s.count("|") >= 3 or bool(re.match(r"^\|?[\s:\-]*\|", s))
 
 
-# 提问里的泛词/疑问词/语气词：单独命中它们不代表命中了用户问的主题。
-_QUESTION_FILLERS = (
-    "是多少", "是什么", "什么样", "怎么样", "有哪些", "有什么", "有几天", "多长时间",
-    "有没有", "为什么", "请问", "告诉我", "我想知道", "想问一下",
-    "怎么", "怎样", "如何", "什么", "多少", "有没", "是否",
-    "能否", "哪些", "哪个", "哪里", "为啥", "没有", "可以", "公司", "员工", "一下",
-    "告诉", "知道", "相关", "这个", "那个", "他们", "我们", "你们", "需要", "进行",
-    "几天", "几号", "几件", "几次", "还是", "或者", "以及", "吗", "呢", "的", "了",
+# 句首礼貌/范围修饰语：属于问法包装而非主题本身（剥掉后剩余部分仍须完整匹配主题）。
+_QUESTION_LEAD_RE = re.compile(
+    r"^(?:请问|请问一下|麻烦问一下|麻烦|帮我查一下|帮我|帮忙|我想知道|想问一下|想问下|"
+    r"想知道|查一下|找一下|关于|有关|公司)+"
 )
-# 先用空格（而非直接删除）替换泛词：泛词两侧的字绝不拼接成新词，杜绝「财务报销」
-# 切出「务报」、「工作下住宿」切出「下住」、「是多少」切出「是什」这类跨边界碎片。
-_FILLER_SPLIT_RE = re.compile(
-    "|".join(re.escape(w) for w in sorted(set(_QUESTION_FILLERS), key=len, reverse=True))
+# 句尾完整疑问/查词尾缀：按「完整短语」从连续中文末尾剥离（绝不从中间切碎单词），
+# 因此「怎么规定的 / 是怎么样的 / 是多少 / 有几天 / 有哪些 / 是什么」不会把
+# 「规定」「是」等半个查词留成必命中段，同时也不产生跨词边界二元组。
+_QUESTION_TAIL_RE = re.compile(
+    r"(?:"
+    r"(?:是)?(?:怎么|怎样|如何)(?:样|规定|办|办理|算|计算|执行|操作|申请|走)?(?:的)?"
+    r"|(?:是)?(?:有)?(?:哪些|什么)(?:规定|要求|标准)?"
+    r"|(?:是)?(?:有)?(?:多少|几(?:天|号|次|件|个|成|倍)?|多久|多长时间)(?:钱)?"
+    r"|(?:是)?(?:为什么|为啥|为何)"
+    r"|(?:是否|能否|有没有|有没|可不可以|能不能)"
+    r"|[吗嘛呢吧啊呀的]+"
+    r"|了|是"
+    r")+$"
+)
+# 句中多字疑问/泛词（含单字助词「的」）作为分隔符切开子句；不用单字「和 / 有」切分，
+# 避免切断「和尚」「含有」等正常词，也绝不把分隔符两侧的字拼接成新词。
+_SEGMENT_SEP_WORDS = (
+    "怎么", "怎样", "如何", "什么", "多少", "哪些", "为什么", "有没有", "是否", "能否",
+    "没有", "可以", "以及", "还是", "或者", "相关", "这个", "那个", "他们", "我们", "你们",
+    "需要", "进行", "的",
+)
+_SEGMENT_SEP_RE = re.compile(
+    "|".join(re.escape(w) for w in sorted(_SEGMENT_SEP_WORDS, key=len, reverse=True))
 )
 _EN_FILLERS = frozenset({
     "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
     "will", "have", "has", "not", "can", "could", "would", "is", "it", "to",
-    "of", "in", "on",
+    "of", "in", "on", "what", "how", "much", "many", "does", "do", "why", "when",
 })
-_SUBQUESTION_SPLIT_RE = re.compile(r"[?？;；,，。!！\n]+")
+_SUBQUESTION_SPLIT_RE = re.compile(r"[?？;；,，。!！、\n]+")
 _CLAUSE_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-]*|[\u4e00-\u9fff]+")
 _CN_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
-# 中文短语段的右侧接续：紧跟「类型 / 分类」等类别词时主题已变成另一个概念（如「护照类型」≠「护照」），
-# 明确不算命中；而制度/属性后缀（说明/规定/流程/天数等）与句法连接字（的/按/为/需等）说明仍在讲该主题。
+# 「护照类型」与「护照」是两个不同主题：紧接类别扩展词时不算命中该短语段本身。
 _CATEGORY_HEADS = ("类型", "种类", "分类", "类别", "品种", "型号", "款式")
-_TOPIC_SUFFIX_RE = re.compile(
-    r"^(?:说明|规定|办法|制度|细则|规范|条例|政策|流程|指引|须知|指南|要求|标准|手续|条件|材料|"
-    r"费用|限额|上限|额度|审核|审批|办理|申请|申领|天数|期限|年限|金额|比例|计算)"
+# 同一主题的制度/属性说法常互换（如用户问「住宿标准」、文档写「住宿上限」）：
+# 只允许「核心词 + 同组属性词」的完整连续词组互换，绝不退化成裸核心词去撞无关句。
+_ATTR_DIM_WORDS = (
+    "标准", "上限", "限额", "额度", "规定", "办法", "制度",
+    "流程", "要求", "条件", "手续", "说明",
 )
-_TOPIC_LINK_CHARS = frozenset(
-    "的按为是需须由在有可应均都要将会与和及或对向从到共约")
 _QUANTITY_ASK_RE = re.compile(r"多少|几|多久|限额|上限|标准|比例|折扣|费用|金额|天数")
 
 
-def _question_clauses(text: str) -> list[list[str]]:
-    """把原始问题切成子句，每个子句再拆成互不跨界的实质短语段（有序、去重）。
+def _strip_question_edges(run: str) -> str:
+    """循环剥掉连续中文片段首尾的礼貌前缀与完整疑问尾缀。"""
+    prev = None
+    while run and run != prev:
+        prev = run
+        run = _QUESTION_LEAD_RE.sub("", run)
+        run = _QUESTION_TAIL_RE.sub("", run)
+    return run
 
-    切分顺序：先按标点断子句，再在子句内用疑问词/泛词作分隔符切开连续中文，
-    最后保留长度 ≥2 的连续片段。这样既不会把「公司/怎么/什么/没有/可以」等泛词
-    当作主题，也不会把泛词两侧的字跨边界拼成伪词。
+
+def _question_clauses(text: str) -> list[list[str]]:
+    """把原始问题切成子句，每个子句拆成完整实质短语段（有序、去重，不跨边界拼接）。
+
+    切分顺序：按标点断子句 → 剥句首礼貌词与句尾完整疑问尾缀 → 句中遇到多字疑问/
+    泛词或「的」时作为分隔符切段 → 每段再剥一次首尾残余尾缀，保留长度 ≥2 的片段。
+    这样「住宿标准是怎么规定的？」只得到 `['住宿标准']`，而「财务报销标准是什么？」
+    得到 `['财务报销标准']`，不会切出「务报」也不会多出「规定」「是」等碎片段。
     """
     clauses: list[list[str]] = []
     for raw in _SUBQUESTION_SPLIT_RE.split(text or ""):
@@ -552,8 +577,9 @@ def _question_clauses(text: str) -> list[list[str]]:
                 if len(tl) >= 2 and tl not in _EN_FILLERS and tl not in segs:
                     segs.append(tl)
                 continue
-            for piece in _FILLER_SPLIT_RE.split(tok):
-                p = piece.strip()
+            cleaned = _strip_question_edges(tok)
+            for piece in _SEGMENT_SEP_RE.split(cleaned):
+                p = _strip_question_edges(piece.strip())
                 if len(p) >= 2 and p not in segs:
                     segs.append(p)
         if segs:
@@ -562,7 +588,7 @@ def _question_clauses(text: str) -> list[list[str]]:
 
 
 def _substantive_terms(text: str) -> list[str]:
-    """去掉泛词/疑问词且不跨边界拼接后的实质短语段（保留原始顺序并去重）。"""
+    """去掉句首/句尾疑问包装与句中泛词、且不跨边界拼接后的实质短语段。"""
     out: list[str] = []
     for segs in _question_clauses(text):
         for seg in segs:
@@ -571,34 +597,42 @@ def _substantive_terms(text: str) -> list[str]:
     return out
 
 
-def _segment_hit(seg: str, hay: str) -> bool:
-    """单个实质短语段是否作为一个完整主题在证据中出现（零跳字、整段匹配）。
+def _whole_phrase_in(phrase: str, hay: str) -> bool:
+    """`phrase` 在证据某段连续中文里完整连续出现，且后面不紧跟类别扩展词。"""
+    for run in _CN_RUN_RE.findall(hay):
+        start = 0
+        while True:
+            idx = run.find(phrase, start)
+            if idx < 0:
+                break
+            after = run[idx + len(phrase):]
+            if not after or not after.startswith(_CATEGORY_HEADS):
+                return True
+            start = idx + 1
+    return False
 
-    - 英文段：整词匹配（两侧不能是字母数字下划线）；
-    - 中文段：必须在某段连续中文里**完整连续**出现（绝不跳过中间任何字去拼接），
-      且右侧满足中文主题边界：
-        1. 位于中文连续片段末尾（后接标点、空格、数字、英文或文末）；或
-        2. 后接「说明 / 规定 / 流程 / 天数」等制度或属性后缀，或「的 / 按 / 为 / 需」等句法连接字，
-           且**不是**「类型 / 种类 / 分类 / 类别」等类别扩展词。
-      因此「和尚护照」不会撞上「和尚护照类型」，「财务报销标准」也不会只靠片段命中；
-      段内不存在「忽略残余字」的通道，也就不可能被残余字白名单绕过。
+
+def _segment_hit(seg: str, hay: str) -> bool:
+    """单个实质短语段是否在证据中被同一主题的完整表述覆盖（零跳字、不做段内部分覆盖）。
+
+    1. 英文段：整词匹配；
+    2. 中文段优先要求短语段自身完整连续出现且不紧跟「类型 / 种类」等类别词；
+    3. 若短语段以制度/属性词结尾（如 `住宿标准`、`一线城市住宿标准`），允许同一核心词
+       后接同组另一属性词（如 `住宿上限`）的完整连续词组命中——核心词 + 属性词的边界
+       仍完整保留，既容得下「问标准、文档写上限」的自然表述，也不会退化成裸二字词乱撞。
     """
     if seg.isascii():
         return re.search(
             r"(?<![a-z0-9_])" + re.escape(seg) + r"(?![a-z0-9_])", hay) is not None
-    for run in _CN_RUN_RE.findall(hay):
-        start = 0
-        while True:
-            idx = run.find(seg, start)
-            if idx < 0:
-                break
-            after = run[idx + len(seg):]
-            if not after:
-                return True
-            if not after.startswith(_CATEGORY_HEADS) and (
-                    _TOPIC_SUFFIX_RE.match(after) or after[0] in _TOPIC_LINK_CHARS):
-                return True
-            start = idx + 1
+    if _whole_phrase_in(seg, hay):
+        return True
+    for dim in _ATTR_DIM_WORDS:
+        if seg.endswith(dim) and len(seg) > len(dim):
+            core = seg[: len(seg) - len(dim)]
+            for alt in _ATTR_DIM_WORDS:
+                if alt != dim and _whole_phrase_in(core + alt, hay):
+                    return True
+            break
     return False
 
 
@@ -612,9 +646,10 @@ def relevant_evidence_for_question(question: str,
                                    evidence: list[retrieval.Evidence]) -> list[retrieval.Evidence]:
     """按用户原始问题筛选有实质相关性的证据（不依赖补充检索改写词的覆盖率）。
 
-    判据：原始问题去掉泛词/疑问词后的某个子句，其所有实质短语段都作为完整主题
-    在证据标题或正文里命中（多段并列须全部命中；单段必须是完整连续出现且不被
-    其它概念后缀吞并）。没有任何子句满足时返回空，由上层走统一结构化拒答。
+    判据：原始问题剥掉完整疑问尾缀与句中泛词后的某个子句，其所有实质短语段都按
+    同一主题的完整表述命中（多段并列须全部命中；整段连续匹配优先，同核心词的
+    制度/属性词组可互换，如「住宿标准」匹配「住宿上限」，但不撞「类型」等类别扩展词）。
+    没有任何子句满足时返回空，由上层走统一结构化拒答。
     """
     clauses = _question_clauses(question)
     if not clauses or not evidence:

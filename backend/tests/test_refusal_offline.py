@@ -632,3 +632,47 @@ def test_offline_whole_segment_match_still_answers_relevant(
     assert "（离线演示模式：" in content
     assert "[1]" in content
     assert not content.startswith(REFUSAL_LEAD)
+
+
+# ------------------------------------------------- Build 第 4 轮：自然问法防误拒回归（评审补充）
+@pytest.mark.parametrize("question, doc_text, expected_text", [
+    # 评审原例 1：同主题属性词「标准」与文档的「上限」说法不同，但核心主题「一线城市住宿」相同
+    ("一线城市住宿标准是多少？", "一线城市住宿上限 600 元每晚。", "600 元每晚"),
+    # 评审原例 2：「怎么规定的」是查词尾缀，证据陈述规定内容而不必出现「规定」二字
+    ("住宿标准是怎么规定的？", "住宿标准：一线城市住宿上限 600 元每晚。", "一线城市住宿上限"),
+    # 评审原例 3：「是怎么样的」是问法，不应切出「是」或要求证据出现「怎么样」
+    ("审批流程是怎么样的？", "审批流程：由部门负责人审批后报销。", "部门负责人审批"),
+    # 「怎么规定」直接连接在主题后、中间不带「是」：证据陈述额度数值而不复述「怎么规定」
+    ("住宿标准怎么规定？", "差旅住宿上限为 600 元每晚，超标部分自理。", "600 元每晚"),
+    # 自然口语化问法（带请问/公司/和…呢等自然成分）对真实给出的政策证据不误拒
+    ("请问公司的年假有几天？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+])
+def test_offline_natural_question_phrasing_matches_policy_evidence(
+        app_client, admin_headers, offline_llm, question, doc_text, expected_text):
+    """自然问法中的疑问尾缀与属性近义说法不应被当成必须逐字命中的独立主题段。"""
+    kb = _single_doc_kb(app_client, admin_headers, "制度.md", f"# 制度\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is False, f"有政策依据的自然问法不应误拒：{content[:240]}"
+    assert data["refusal_reason"] == ""
+    assert "（离线演示模式：" in content
+    assert expected_text in content, content[:240]
+    assert not content.startswith(REFUSAL_LEAD)
+
+
+def test_offline_natural_phrasing_partial_multi_question_keeps_relevant_part(
+        app_client, admin_headers, offline_llm):
+    """R1-3 类部分回答：自然问法的已答子问题正常保留相关证据，未覆盖子问题进补充说明。"""
+    kb = _offline_kb(app_client, admin_headers)
+    question = "住宿标准是怎么规定的？加班餐补标准是多少？"
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is True
+    assert "一线城市住宿上限 600 元每晚" in content
+    assert "[1]" in content
+    assert "补充说明：" in content
+    assert "加班餐补标准是多少" in content
+    assert "[2]" not in content and "[3]" not in content
+    assert not content.startswith(REFUSAL_LEAD)
