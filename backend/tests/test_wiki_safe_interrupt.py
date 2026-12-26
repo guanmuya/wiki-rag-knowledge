@@ -210,6 +210,6 @@ def test_human_lock_set_during_embedding_is_respected(db_session, monkeypatch):
     assert result.pages_skipped == 1 and result.pages_updated == 0
     with SessionLocal() as observer:
         page = observer.get(models.WikiPage, old_page)
-        assert page.human_locked and page.status == models.WikiPageStatus.needs_review.value
+        assert page.human_locked and page.status == models.WikiPageStatus.published.value
         assert page.current_version_id == old_version
         _assert_complete(observer, old_page, old_version)

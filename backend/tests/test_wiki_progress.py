@@ -145,7 +145,7 @@ def test_rebuild_reports_committed_stage_counts_without_early_page_commit(wiki_d
         snapshot = _snapshot(wiki_db, task_id)
         observed.append(snapshot)
         assert snapshot[0:2] == ("running", "Wiki 页面处理 1/2")
-        # 人工锁定页面的待审状态仍在 Wiki 会话里，不因进度写而提前提交。
+        # 人工锁定页面的「已发布」状态保持原值，不因进度写而提前改变。
         with wiki_db() as other:
             assert other.get(models.WikiPage, page_id).status == "published"
             other.add(models.AppSetting(key="during-page-chat", value="可写"))
@@ -184,7 +184,7 @@ def test_rebuild_reports_committed_stage_counts_without_early_page_commit(wiki_d
         assert (result["created"], result["skipped"]) == (1, 1)
         assert any("人工校对" in note for note in result["notes"])
         page = db.get(models.WikiPage, page_id)
-        assert page.status == "needs_review"
+        assert page.status == "published"
         assert db.get(models.WikiPageVersion, page.current_version_id).content_md == "人工校对的原文"
         assert db.get(models.KnowledgeBase, kb_id).wiki_ready_at is not None
         assert db.execute(select(models.WikiSection).where(models.WikiSection.kb_id == kb_id)).first()
@@ -255,7 +255,7 @@ def test_progress_lock_does_not_commit_or_discard_locked_page(wiki_db, monkeypat
         task = db.get(models.Task, task_id)
         assert state["raised"]
         assert (task.status, task.progress) == ("success", 100), task.error
-        assert db.get(models.WikiPage, page_id).status == "needs_review"
+        assert db.get(models.WikiPage, page_id).status == "published"
 
 
 def test_progress_with_all_default_worker_connections_checked_out(pool_db):
@@ -389,7 +389,7 @@ def test_exhausted_progress_pool_does_not_fail_wiki(pool_db, monkeypatch, caplog
     with observer() as db:
         task = db.get(models.Task, task_id)
         assert (task.status, task.stage, task.progress) == ("success", "完成", 100), task.error
-        assert db.get(models.WikiPage, page_id).status == "needs_review"
+        assert db.get(models.WikiPage, page_id).status == "published"
 
 
 def test_progress_retries_real_sqlite_lock_then_recovers(pool_db, monkeypatch, caplog):
