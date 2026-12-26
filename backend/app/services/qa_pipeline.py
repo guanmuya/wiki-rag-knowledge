@@ -545,36 +545,6 @@ def _partial_note(missing: list[str], retries: int) -> str:
 def _refusal_result(db: Session, question: str, kbs: list[models.KnowledgeBase],
                     evidence: list[retrieval.Evidence],
                     routes: list[retrieval.KbRoute], *,
-                    detail: str, reason: str, call_stats: llm.CallStats,
-                    stream: bool) -> dict:
-    block = answering._suggestion_block(
-        db, kbs, evidence, routes, detail=detail, question=question)
-    yield {"type": "answer_replace", "content": block.text}
-    if stream:
-        yield {"type": "answer", "delta": block.text}
-    return {
-        "content": block.text,
-        "evidence": [ev.to_dict() for ev in evidence],
-        "route": {"kb_routes": [route.to_dict() for route in routes]},
-        "usage": call_stats.as_dict(),
-        "insufficient": True,
-        "citations": {"cited": [], "invalid": [], "citation_ok": True},
-        "suggestions": block.items,
-        "refusal_reason": reason or "现有资料不足以回答这个问题",
-    }
-
-
-def _partial_questions(db: Session, kbs: list[models.KnowledgeBase],
-                       evidence: list[retrieval.Evidence],
-                       question: str) -> list[dict]:
-    """部分回答的建议问题：只给 `kind="question"` 的真实标题问题。"""
-    return answering._question_items(
-        db, kbs, limit=answering.SUGGESTION_LIMIT, skip_question=question)
-
-
-def _refusal_result(db: Session, question: str, kbs: list[models.KnowledgeBase],
-                    evidence: list[retrieval.Evidence],
-                    routes: list[retrieval.KbRoute], *,
                     detail: str, reason: str, call_stats: llm.CallStats) -> Iterator[dict]:
     """统一结构化拒答结果：先 `answer_replace` 给出最终正文，再返回最终结果。"""
     block = answering._suggestion_block(

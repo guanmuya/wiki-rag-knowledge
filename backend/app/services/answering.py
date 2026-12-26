@@ -500,28 +500,98 @@ def _looks_like_table_row(text: str) -> bool:
 
 
 # 提问里的泛词/疑问词/语气词：单独命中它们不代表命中了用户问的主题。
-_QUESTION_FILLERS = {
-    "公司", "怎么", "怎样", "如何", "什么", "没有", "可以", "多少", "有没", "请问",
-    "一下", "告诉", "知道", "是否", "能否", "哪些", "哪个", "哪里", "为啥", "为什么",
-    "是多少", "是什么", "是多少", "是多", "准是", "么样", "什么样", "还是", "或者",
-    "以及", "这个", "那个", "他们", "我们", "你们", "需要", "进行", "相关", "的", "了",
-    "吗", "呢", "the", "and", "for", "with", "that", "this", "from", "are", "was",
-    "were", "will", "have", "has", "not", "can", "could", "would", "is", "it", "to",
+_QUESTION_FILLERS = (
+    "是多少", "是什么", "什么样", "怎么样", "有没有", "为什么", "请问", "告诉我",
+    "我想知道", "想问一下", "怎么", "怎样", "如何", "什么", "多少", "有没", "是否",
+    "能否", "哪些", "哪个", "哪里", "为啥", "没有", "可以", "公司", "员工", "一下",
+    "告诉", "知道", "相关", "这个", "那个", "他们", "我们", "你们", "需要", "进行",
+    "几天", "几号", "几件", "几次", "还是", "或者", "以及", "吗", "呢", "的", "了",
+)
+# 先用空格（而非直接删除）替换泛词：泛词两侧的字绝不拼接成新词，杜绝「财务报销」
+# 切出「务报」、「工作下住宿」切出「下住」、「是多少」切出「是什」这类跨边界碎片。
+_FILLER_SPLIT_RE = re.compile(
+    "|".join(re.escape(w) for w in sorted(set(_QUESTION_FILLERS), key=len, reverse=True))
+)
+_EN_FILLERS = frozenset({
+    "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+    "will", "have", "has", "not", "can", "could", "would", "is", "it", "to",
     "of", "in", "on",
-}
+})
+_SUBQUESTION_SPLIT_RE = re.compile(r"[?？;；,，。!！\n]+")
+_CLAUSE_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-]*|[\u4e00-\u9fff]+")
+# 残余单字若是介词/方位/助词等虚词不算未覆盖的限定条件（如「火星上」的「上」）。
+_RESIDUAL_OK_CHARS = frozenset("的了着么嘛吧啊呢在于从向到里中前有叫算些点与和及或很最都还也就")
 _QUANTITY_ASK_RE = re.compile(r"多少|几|多久|限额|上限|标准|比例|折扣|费用|金额|天数")
 
 
-def _substantive_terms(text: str) -> list[str]:
-    """去掉泛词/疑问词后的实质检索词（保留原始顺序并去重）。"""
-    out: list[str] = []
-    for t in retrieval.query_terms(text or ""):
-        tl = t.lower()
-        if tl in _QUESTION_FILLERS or re.search(r"[吗呢]", tl) or len(tl) < 2:
+def _question_clauses(text: str) -> list[list[str]]:
+    """把原始问题切成子句，每个子句再拆成互不跨界的实质短语段（有序、去重）。
+
+    切分顺序：先按标点断子句，再在子句内用疑问词/泛词作分隔符切开连续中文，
+    最后保留长度 ≥2 的连续片段。这样既不会把「公司/怎么/什么/没有/可以」等泛词
+    当作主题，也不会把泛词两侧的字跨边界拼成伪词。
+    """
+    clauses: list[list[str]] = []
+    for raw in _SUBQUESTION_SPLIT_RE.split(text or ""):
+        raw = raw.strip()
+        if not raw:
             continue
-        if t not in out:
-            out.append(t)
+        segs: list[str] = []
+        for tok in _CLAUSE_TOKEN_RE.findall(raw):
+            if tok[0].isascii():
+                tl = tok.lower()
+                if len(tl) >= 2 and tl not in _EN_FILLERS and tl not in segs:
+                    segs.append(tl)
+                continue
+            for piece in _FILLER_SPLIT_RE.split(tok):
+                p = piece.strip()
+                if len(p) >= 2 and p not in segs:
+                    segs.append(p)
+        if segs:
+            clauses.append(segs)
+    return clauses
+
+
+def _substantive_terms(text: str) -> list[str]:
+    """去掉泛词/疑问词且不跨边界拼接后的实质短语段（保留原始顺序并去重）。"""
+    out: list[str] = []
+    for segs in _question_clauses(text):
+        for seg in segs:
+            if seg not in out:
+                out.append(seg)
     return out
+
+
+def _longest_match_at(seg: str, pos: int, hay: str) -> int:
+    """`seg[pos:]` 在证据原文中最长连续子串的长度（不足 2 字视为未命中，返回 0）。"""
+    for length in range(len(seg) - pos, 1, -1):
+        if seg[pos:pos + length] in hay:
+            return length
+    return 0
+
+
+def _segment_hit(seg: str, hay: str) -> bool:
+    """单个实质短语段是否在证据中被实质覆盖。
+
+    英文词按词边界匹配；中文段按非重叠最长连续子串对齐，所有没对上的残余字
+    必须是虚词/方位字——因此「财务报销标准」只命中「报销」「标准」却剩下「财务」
+    时判为不相关，不会因为命中局部二字词就输出无关片段。
+    """
+    if seg.isascii():
+        return re.search(
+            r"(?<![a-z0-9_])" + re.escape(seg) + r"(?![a-z0-9_])", hay) is not None
+    residual: list[str] = []
+    pos = 0
+    matched = False
+    while pos < len(seg):
+        length = _longest_match_at(seg, pos, hay)
+        if length >= 2:
+            matched = True
+            pos += length
+        else:
+            residual.append(seg[pos])
+            pos += 1
+    return matched and not any(ch not in _RESIDUAL_OK_CHARS for ch in residual)
 
 
 def _evidence_haystack(ev: retrieval.Evidence) -> str:
@@ -534,23 +604,17 @@ def relevant_evidence_for_question(question: str,
                                    evidence: list[retrieval.Evidence]) -> list[retrieval.Evidence]:
     """按用户原始问题筛选有实质相关性的证据（不依赖补充检索改写词的覆盖率）。
 
-    去掉「公司 / 怎么 / 什么 / 没有 / 可以」等泛词后，原始问题的实质词语必须命中
-    证据标题或正文：单点短词命中不足以在较长问题里算实质相关（避免「标准」二字
-    把无关报销文档带进「住宿标准」的回答），多个实质词命中或完整词组命中才算。
+    判据：原始问题去掉泛词/疑问词后的某个子句，其所有实质短语段都在证据标题或
+    正文里实质命中（多段并列须全部命中；单段内部若含未被证据覆盖的限定词也不算）。
+    没有任何子句满足时返回空，由上层走统一结构化拒答。
     """
-    terms = _substantive_terms(question)
-    if not terms or not evidence:
+    clauses = _question_clauses(question)
+    if not clauses or not evidence:
         return []
     out: list[retrieval.Evidence] = []
     for ev in evidence:
         hay = _evidence_haystack(ev)
-        hits = sum(1 for t in terms if t.lower() in hay)
-        if len(terms) <= 2:
-            ok = hits >= 1
-        else:
-            strong = any(len(t) >= 3 and t.lower() in hay for t in terms)
-            ok = hits >= 2 or (hits >= 1 and strong)
-        if ok:
+        if any(all(_segment_hit(seg, hay) for seg in segs) for segs in clauses):
             out.append(ev)
     return out
 

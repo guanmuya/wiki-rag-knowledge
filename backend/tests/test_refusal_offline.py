@@ -510,3 +510,68 @@ def test_offline_refusal_history_and_legacy_rows(app_client, admin_headers,
         msg = by_content[content]
         assert msg["suggestions"] == []
         assert msg["refusal_reason"] == ""
+
+
+# ------------------------------------------------- Build 第 2 轮：跨边界伪词回归（评审补充）
+REVIEW_DOC = "# 报销标准说明\n\n报销标准说明：差旅住宿上限 600 元每晚。\n"
+
+
+def _single_doc_kb(app_client, admin_headers, filename: str, text: str) -> dict:
+    kb = app_client.post("/api/kbs", headers=admin_headers,
+                         json={"name": _unique("跨边界测试库"), "description": "",
+                               "mode": "basic"}).json()
+    up = app_client.post(f"/api/kbs/{kb['id']}/documents", headers=admin_headers,
+                         files=[("files", (filename, text.encode(), "text/markdown"))])
+    assert up.status_code == 200, up.text
+    _drain()
+    return kb
+
+
+@pytest.mark.parametrize("question", [
+    "财务报销标准是什么？",
+    "工作下住宿上限是多少？",
+])
+def test_offline_cross_boundary_question_gives_structured_refusal(
+        app_client, admin_headers, offline_llm, question):
+    """评审回归：财务报销标准 / 工作下住宿上限 不能靠跨词边界碎片命中报销住宿文档。"""
+    kb = _single_doc_kb(app_client, admin_headers, "报销标准说明.md", REVIEW_DOC)
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is True, f"跨边界拼接问题不能输出无关片段：{content[:200]}"
+    assert data["refusal_reason"]
+    _assert_structured_refusal(content)
+    assert "600 元每晚" not in content
+    _assert_real_question_items(data["suggestions"], kb_name=kb["name"],
+                                original=question, topics={"报销标准说明"})
+
+
+@pytest.mark.parametrize("question, decoy_text", [
+    # 干扰正文里恰好出现「务报」（服务报表）和「财务」二字，但没有「报销标准」这件事
+    ("财务报销标准是什么？",
+     "# 行政报表通知\n\n工作日需提交财务服务报表与季度任务报表，填写完成后交行政部门汇总归档。\n"),
+    # 干扰正文里恰好出现「下住」（上下住宿）和「工作」「住宿」二字，但没说住宿上限
+    ("工作下住宿上限是多少？",
+     "# 宿舍行政通知\n\n工作日宿舍管理处发布通知，上下住宿安排由行政统一协调。\n"),
+])
+def test_offline_cross_boundary_bigrams_inside_unrelated_text_do_not_match(
+        app_client, admin_headers, offline_llm, question, decoy_text):
+    """即使无关正文里真的存在「务报」「下住」字样，也不能被当成原问题实质词命中。"""
+    kb = _single_doc_kb(app_client, admin_headers, "行政通知.md", decoy_text)
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is True, f"跨边界二元组不能算实质相关：{content[:200]}"
+    _assert_structured_refusal(content)
+    assert data["refusal_reason"]
+
+
+@pytest.mark.parametrize("question", [
+    "财务报销标准是什么？",
+    "工作下住宿上限是多少？",
+])
+def test_substantive_terms_have_no_cross_boundary_fragments(question):
+    """实质词提取不得在泛词/虚词两侧之间切出「务报」「下住」「限是」「是什」等碎片。"""
+    terms = answering._substantive_terms(question)
+    for bad in ("务报", "下住", "作下", "限是", "是什", "销标"):
+        assert bad not in terms, f"{question} 产生了跨边界碎片词 {bad}：{terms}"
