@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import models, wiki_visibility
+from .services import errors as error_text
 
 MODE_LABEL = {"basic": "基础分块", "wiki": "Wiki 增强"}
 STATUS_LABEL = {
@@ -121,7 +122,7 @@ def kb_out(db: Session, kb: models.KnowledgeBase, *, my_level: str | None = None
     page_count = db.execute(pages).scalar() or 0
     published = wiki_published_count(db, kb.id)
     status_label = STATUS_LABEL.get(kb.status, kb.status)
-    status_detail = kb.status_detail
+    status_detail = error_text.normalize_public_error(kb.status_detail)
     if kb.status == models.KbStatus.indexing.value or kb.mode == models.KbMode.wiki.value:
         active_tasks = db.execute(
             select(models.Task.kind, models.Task.status).where(
@@ -142,6 +143,7 @@ def kb_out(db: Session, kb: models.KnowledgeBase, *, my_level: str | None = None
             else:
                 # 保留部分可用/失败的说明，同时指出后台 Wiki 任务。
                 status_detail = f"{status_detail}；{wiki_status}" if status_detail else wiki_status
+    status_detail = error_text.normalize_public_error(status_detail)
     return {
         "id": kb.id, "name": kb.name, "description": kb.description, "mode": kb.mode,
         "mode_label": MODE_LABEL.get(kb.mode, kb.mode),
@@ -162,7 +164,8 @@ def _version_brief(v: models.DocumentVersion) -> dict:
     return {
         "id": v.id, "version_no": v.version_no, "status": v.status,
         "status_label": TASK_STATUS_LABEL.get(v.status, v.status),
-        "status_detail": v.status_detail, "chunk_count": v.chunk_count,
+        "status_detail": error_text.normalize_public_error(v.status_detail),
+        "chunk_count": v.chunk_count,
         "text_chars": v.text_chars, "created_at": iso(v.created_at),
     }
 
@@ -185,7 +188,7 @@ def doc_out(db: Session, d: models.Document) -> dict:
         "id": d.id, "kb_id": d.kb_id, "filename": d.filename, "suffix": d.suffix,
         "size_bytes": d.size_bytes, "mime": d.mime,
         "status": d.status, "status_label": STATUS_LABEL.get(d.status, d.status),
-        "status_detail": d.status_detail,
+        "status_detail": error_text.normalize_public_error(d.status_detail),
         "created_at": iso(d.created_at), "current_version": version,
         "latest_version": _version_brief(latest) if latest else None,
     }
@@ -205,6 +208,8 @@ def task_out(db: Session, t: models.Task) -> dict:
         result = json.loads(t.result or "{}")
     except ValueError:
         result = {}
+    if isinstance(result, dict) and isinstance(result.get("wiki_error"), str) and result["wiki_error"]:
+        result = {**result, "wiki_error": error_text.normalize_public_error(result["wiki_error"])}
     # 重试不再新建任务行，重试次数与上次失败原因记在 payload.retry 上，
     # 这里提到顶层，前端不必再解包（任务列表显示「手动重试 N 次」）。
     try:
@@ -229,9 +234,9 @@ def task_out(db: Session, t: models.Task) -> dict:
         "run_token": t.run_token or "",
         "kb_id": t.kb_id, "kb_name": kb_name, "doc_id": t.doc_id, "doc_name": doc_name,
         "doc_version_id": t.doc_version_id,
-        "error": t.error, "attempts": t.attempts, "result": result,
+        "error": error_text.normalize_public_error(t.error), "attempts": t.attempts, "result": result,
         "retry_count": int(retry.get("count") or 0),
-        "last_error": retry.get("last_error") or "",
+        "last_error": error_text.normalize_public_error(retry.get("last_error")),
         # 只加字段：把成本从 result 里提到顶层，前端不必再解包
         # result 结构（result 的形态会随任务类型变化，顶层字段更稳）。
         "usage": result.get("usage") or {},

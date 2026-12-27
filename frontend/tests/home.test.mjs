@@ -25,6 +25,30 @@ const NOW = '2026-01-01T00:00:00Z'
 const TOKEN = '{{SECRET_h0m3t0k3n}}'
 const ANSWER = '每晚住宿标准 600 元。'
 const QUESTION = '住宿标准是多少？'
+// 「试着问」只能来自 GET /api/chat/suggestions 的真实标题建议，不再有内置演示问题。
+const DEFAULT_SUGGESTIONS = [
+  { kb_name: '员工手册', kind: 'question', title: '住宿标准', question: '住宿标准是怎么规定的？' },
+  { kb_name: '员工手册', kind: 'question', title: '审批流程', question: '审批流程的流程是什么？' },
+  { kb_name: '员工手册', kind: 'question', title: '交通标准', question: '交通标准是怎么规定的？' },
+]
+// 已删除的内置演示语料问题：任何首页状态下都不应再出现。
+const DEMO_QUESTIONS = [
+  '去一线城市出差，住宿一晚最多能报多少？',
+  'P0 工单要求多长时间内首次响应？',
+  '试用期转正流程是什么？',
+  '销售代表最多可以打几折？',
+]
+
+function makeKb(id, overrides = {}) {
+  return {
+    id, name: `知识库${id}`, description: '', mode: 'basic', mode_label: '基础分块',
+    my_level: 'manage', document_count: 1, chunk_count: 8, status: 'ready', status_label: '可用',
+    status_detail: '', embed_signature: 'local-hash-embedding:256', embed_dim: 256,
+    wiki_ready: false, created_at: NOW, updated_at: NOW,
+    stats: { doc_count: 1, chunk_count: 8, wiki_page_count: 0 },
+    ...overrides,
+  }
+}
 
 let viteServer
 let browser
@@ -52,19 +76,24 @@ const USER = {
 }
 
 function createMock(options = {}) {
-  const kbs = options.empty
-    ? []
-    : [{
-        id: 1, name: '员工手册', description: '公司制度与假期规定', mode: 'basic', mode_label: '基础分块',
-        my_level: 'manage', document_count: 1, chunk_count: 8, status: 'ready', status_label: '可用',
-        status_detail: '', embed_signature: 'local-hash-embedding:256', embed_dim: 256,
-        wiki_ready: false, created_at: NOW, updated_at: NOW,
-        stats: { doc_count: 1, chunk_count: 8, wiki_page_count: 0 },
-      }]
+  const kbs = options.kbs
+    ? clone(options.kbs)
+    : options.empty
+      ? []
+      : [{
+          id: 1, name: '员工手册', description: '公司制度与假期规定', mode: 'basic', mode_label: '基础分块',
+          my_level: 'manage', document_count: 1, chunk_count: 8, status: 'ready', status_label: '可用',
+          status_detail: '', embed_signature: 'local-hash-embedding:256', embed_dim: 256,
+          wiki_ready: false, created_at: NOW, updated_at: NOW,
+          stats: { doc_count: 1, chunk_count: 8, wiki_page_count: 0 },
+        }]
+  const suggestions = options.suggestions ?? DEFAULT_SUGGESTIONS
   const conversations = new Map()
   const state = {
     createRequests: [], askRequests: [], createKbRequests: [],
+    suggestionRequests: 0,
     failKbs: Boolean(options.failKbs), failDetail: Boolean(options.failDetail),
+    failSuggestions: Boolean(options.failSuggestions),
     detailRequests: 0, detailResponses: 0, detailDelayMs: 0,
     listDelayMs: 0, meDelayMs: 0,
   }
@@ -98,6 +127,14 @@ function createMock(options = {}) {
     }
     if (path === '/api/chat/models') return await json(route, { items: [], default_id: null })
     if (path === '/api/tasks') return await json(route, { items: [], total: 0 })
+    if (path === '/api/chat/suggestions' && method === 'GET') {
+      state.suggestionRequests += 1
+      if (state.failSuggestions) {
+        return await json(route, { detail: '建议加载失败（测试）' }, 500)
+      }
+      const items = kbs.length === 0 ? [] : suggestions
+      return await json(route, { items, total: items.length })
+    }
 
     if (path === '/api/kbs' && method === 'GET') {
       if (state.listDelayMs > 0) await sleep(state.listDelayMs)
@@ -116,7 +153,11 @@ function createMock(options = {}) {
       kbs.push(created)
       return await json(route, created, 201)
     }
-    if (path === '/api/kbs/1') return await json(route, kbs[0] ?? {})
+    const kbDetailMatch = path.match(/^\/api\/kbs\/(\d+)$/)
+    if (kbDetailMatch) {
+      const kb = kbs.find((item) => item.id === Number(kbDetailMatch[1]))
+      return await json(route, kb ?? {})
+    }
 
     if (path === '/api/conversations' && method === 'GET') {
       return await json(route, {
@@ -234,7 +275,15 @@ describe('对话优先首页（方向 C）', () => {
       )
       const scope = page.locator('.c-scope', { hasText: '员工手册' })
       assert.equal(await scope.getAttribute('aria-pressed'), 'true', '检索范围默认包含全部知识库')
-      assert.ok((await page.locator('.c-suggest-chip').count()) >= 3, '首屏应给出建议问题')
+      // 建议问题来自 GET /api/chat/suggestions（真实标题），不再写死演示语料
+      await waitFor(
+        async () => (await page.locator('.c-suggest-chip').count()) === DEFAULT_SUGGESTIONS.length,
+        '首屏渲染接口返回的建议问题',
+        20000,
+      )
+      const chips = (await page.locator('.c-suggest-chip').allTextContents()).map((t) => t.trim())
+      assert.deepEqual(chips, DEFAULT_SUGGESTIONS.map((s) => s.question), '建议按钮文案应为接口返回的 question')
+      assert.ok(mock.state.suggestionRequests >= 1, '首页应请求 /api/chat/suggestions')
 
       await composer.fill(QUESTION)
       const send = page.getByRole('button', { name: '发送提问' })
@@ -273,7 +322,14 @@ describe('对话优先首页（方向 C）', () => {
       const composer = page.getByRole('textbox', { name: '提问输入框' })
       await composer.fill('还有一个问题')
       assert.equal(await page.getByRole('button', { name: '发送提问' }).isDisabled(), true, '无知识库时发送键禁用')
-      assert.equal(await page.locator('.c-suggest-chip').first().isDisabled(), true, '无知识库时建议问题禁用')
+      // 无知识库时不渲染建议问题，也不出现「试着问」标签与演示问题
+      await page.waitForTimeout(300)
+      assert.equal(await page.locator('.c-suggest-chip').count(), 0, '无知识库时不渲染建议问题')
+      const emptyHomeText = await page.locator('body').innerText()
+      assert.ok(!emptyHomeText.includes('试着问'), '无知识库时隐藏「试着问」')
+      for (const demo of DEMO_QUESTIONS) {
+        assert.ok(!emptyHomeText.includes(demo), `首页不应再出现演示问题：${demo}`)
+      }
       assert.equal(await page.locator('.c-scope').count(), 0, '没有知识库时检索范围不渲染药丸')
       assert.ok(await page.getByText('暂无知识库').count() > 0)
       assert.ok(await page.getByText('还没有对话，在上方提出第一个问题吧。').count() > 0)
@@ -472,6 +528,253 @@ describe('对话优先首页（方向 C）', () => {
       assert.equal(await tile.getByRole('link', { name: /慢刷新知识库.*可用/ }).count(), 1, '小卡主入口是带描述名的链接')
       assert.equal(await tile.locator('a[href] button, a[href] [role="button"]').count(), 0, '删除按钮不应嵌在链接里')
       assert.equal(await tile.getByRole('button', { name: '删除' }).count(), 1, '删除按钮是链接的兄弟节点')
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  // ------------------------------------------------ R2：部分可用库的首页可用计数
+  test('R2-1 单个部分可用库的首页徽标计入可用数', { timeout: 60000 }, async () => {
+    const kb = makeKb(1, {
+      name: '员工手册', status: 'partial', status_label: '部分可用',
+      stats: { doc_count: 1, chunk_count: 12, wiki_page_count: 0 },
+    })
+    const { context, page, pageErrors } = await openHome({ kbs: [kb], suggestions: [] })
+    try {
+      const tile = page.locator('.kb-tile', { hasText: '员工手册' })
+      await tile.waitFor({ timeout: 20000 })
+      await waitFor(
+        async () => (await page.locator('.c-badge').textContent()).trim() === '1 个可用 · 共 1 个知识库 · 12 个索引单元',
+        '部分可用库徽标计入可用数',
+      )
+      const badge = (await page.locator('.c-badge').textContent()).trim()
+      assert.ok(!badge.includes('0 个可用'), badge)
+      assert.ok(await tile.getByText('部分可用').count() > 0, '卡片仍显示「部分可用」')
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('R2-2 ready / partial / empty / failed 混合时的首页徽标', { timeout: 60000 }, async () => {
+    const kbs = [
+      makeKb(1, { name: '就绪库', status: 'ready', status_label: '可用', stats: { doc_count: 1, chunk_count: 8, wiki_page_count: 0 } }),
+      makeKb(2, { name: '部分库', status: 'partial', status_label: '部分可用', stats: { doc_count: 2, chunk_count: 12, wiki_page_count: 0 } }),
+      makeKb(3, { name: '空库', status: 'empty', status_label: '空库', stats: { doc_count: 0, chunk_count: 0, wiki_page_count: 0 } }),
+      makeKb(4, { name: '失败库', status: 'failed', status_label: '失败', stats: { doc_count: 0, chunk_count: 0, wiki_page_count: 0 } }),
+    ]
+    const { context, page, pageErrors } = await openHome({ kbs, suggestions: [] })
+    try {
+      await page.locator('.kb-tile', { hasText: '失败库' }).waitFor({ timeout: 20000 })
+      await waitFor(
+        async () => (await page.locator('.c-badge').textContent()).trim() === '2 个可用 · 共 4 个知识库 · 20 个索引单元',
+        '混合状态徽标只统计 ready + partial',
+      )
+      const badge = (await page.locator('.c-badge').textContent()).trim()
+      assert.ok(!badge.includes('已就绪'), `存在非 ready 知识库时不能用「已就绪」措辞：${badge}`)
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('R2-3 全 ready、空库、加载与错误文案不变', { timeout: 120000 }, async () => {
+    // 全部 ready
+    {
+      const kbs = [
+        makeKb(1, { name: '甲库', stats: { doc_count: 1, chunk_count: 8, wiki_page_count: 0 } }),
+        makeKb(2, { name: '乙库', stats: { doc_count: 1, chunk_count: 12, wiki_page_count: 0 } }),
+      ]
+      const { context, page, pageErrors } = await openHome({ kbs, suggestions: [] })
+      try {
+        await waitFor(
+          async () => (await page.locator('.c-badge').textContent()).trim() === '2 个知识库已就绪 · 20 个索引单元',
+          '全 ready 徽标文案',
+        )
+        assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+      } finally {
+        await context.close()
+      }
+    }
+    // 无知识库
+    {
+      const { context, page, pageErrors } = await openHome({ empty: true })
+      try {
+        await waitFor(
+          async () => (await page.locator('.c-badge').textContent()).trim() === '还没有可用的知识库',
+          '空库徽标文案',
+        )
+        assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+      } finally {
+        await context.close()
+      }
+    }
+    // /api/kbs 加载中
+    {
+      const { context, page, pageErrors } = await openHome({ listDelayMs: 3000 })
+      try {
+        await waitFor(
+          async () => (await page.locator('.c-badge').textContent()).trim() === '正在读取知识库…',
+          '加载中徽标文案',
+          15000,
+        )
+        assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+      } finally {
+        await context.close()
+      }
+    }
+    // /api/kbs 返回 500
+    {
+      const { context, page, pageErrors } = await openHome({ failKbs: true })
+      try {
+        await waitFor(
+          async () => (await page.locator('.c-badge').textContent()).trim() === '知识库列表暂时不可用',
+          '列表失败徽标文案',
+        )
+        assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+      } finally {
+        await context.close()
+      }
+    }
+  })
+
+  test('R2-4 部分可用库仍可选中并提问（回归）', { timeout: 90000 }, async () => {
+    const kb = makeKb(1, {
+      name: '员工手册', status: 'partial', status_label: '部分可用',
+      stats: { doc_count: 1, chunk_count: 12, wiki_page_count: 0 },
+    })
+    const { context, page, mock, pageErrors } = await openHome({ kbs: [kb], suggestions: [] })
+    try {
+      await page.locator('.kb-tile', { hasText: '员工手册' }).waitFor({ timeout: 20000 })
+      const scope = page.locator('.c-scope', { hasText: '员工手册' })
+      assert.equal(await scope.getAttribute('aria-pressed'), 'true', '部分可用库默认在检索范围内')
+      const composer = page.getByRole('textbox', { name: '提问输入框' })
+      await waitFor(() => composer.isEnabled(), '首页提问框可用', 20000)
+      await composer.fill('部分可用库还能提问吗？')
+      await composer.press('Enter')
+      await waitFor(() => new URL(page.url()).hash === '#/chat/10', '点击发送后跳到 /chat/:id')
+      await waitFor(() => mock.state.createRequests.length === 1, '建会话请求已发出')
+      assert.deepEqual(mock.state.createRequests[0].kb_ids, [1], '建会话请求应包含部分可用库 id')
+      await waitFor(() => mock.state.askRequests.length === 1, '自动流式提问已发出')
+      assert.equal(mock.state.askRequests[0].body.question, '部分可用库还能提问吗？')
+      assert.deepEqual(mock.state.askRequests[0].body.kb_ids, [1])
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  // ------------------------------------------------ R9：首页「试着问」来自真实建议接口
+  test('R9-4 首页渲染真实建议，点击填入不自动发送', { timeout: 90000 }, async () => {
+    const { context, page, mock, pageErrors } = await openHome({ suggestions: DEFAULT_SUGGESTIONS })
+    try {
+      await page.locator('.kb-tile', { hasText: '员工手册' }).waitFor({ timeout: 20000 })
+      await waitFor(
+        async () => (await page.locator('.c-suggest-chip').count()) === DEFAULT_SUGGESTIONS.length,
+        '首页渲染接口返回的建议按钮',
+      )
+      const texts = (await page.locator('.c-suggest-chip').allTextContents()).map((t) => t.trim())
+      assert.deepEqual(texts, DEFAULT_SUGGESTIONS.map((s) => s.question), '按钮文案依次与接口 question 一致')
+      assert.ok(await page.locator('.c-suggest').getByText('试着问', { exact: true }).count() > 0, '有建议时显示「试着问」')
+      const bodyText = await page.locator('body').innerText()
+      for (const demo of DEMO_QUESTIONS) {
+        assert.ok(!bodyText.includes(demo), `首页不应出现演示问题：${demo}`)
+      }
+
+      await page.locator('.c-suggest-chip').nth(1).click()
+      const composer = page.getByRole('textbox', { name: '提问输入框' })
+      assert.equal(await composer.inputValue(), DEFAULT_SUGGESTIONS[1].question, '点击建议后输入框填入问题')
+      const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')
+      assert.equal(focused, '提问输入框', '点击建议后焦点移到输入框')
+      await page.waitForTimeout(600)
+      assert.equal(mock.state.createRequests.length, 0, '点击建议不应自动创建会话')
+      assert.equal(mock.state.askRequests.length, 0, '点击建议不应自动发送问题')
+
+      await composer.press('Enter')
+      await waitFor(() => new URL(page.url()).hash === '#/chat/10', '按 Enter 后才创建会话并跳转')
+      await waitFor(() => mock.state.createRequests.length === 1, '建会话请求已发出')
+      assert.equal(mock.state.createRequests[0].title, DEFAULT_SUGGESTIONS[1].question)
+      assert.deepEqual(mock.state.createRequests[0].kb_ids, [1])
+      await waitFor(() => mock.state.askRequests.length === 1, '自动流式提问已发出')
+      assert.equal(mock.state.askRequests[0].body.question, DEFAULT_SUGGESTIONS[1].question)
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('R9-5 无知识库时隐藏「试着问」且不出现演示问题', { timeout: 60000 }, async () => {
+    const { context, page, pageErrors } = await openHome({ empty: true })
+    try {
+      await page.getByText('还没有可用的知识库').first().waitFor({ timeout: 20000 })
+      await page.waitForTimeout(400)
+      assert.equal(await page.locator('.c-suggest-chip').count(), 0, '无知识库不渲染建议按钮')
+      const bodyText = await page.locator('body').innerText()
+      assert.ok(!bodyText.includes('试着问'), '无知识库时隐藏「试着问」标签')
+      for (const demo of DEMO_QUESTIONS) {
+        assert.ok(!bodyText.includes(demo), `无知识库时不应出现演示问题：${demo}`)
+      }
+      assert.ok(await page.getByText('还没有可用的知识库').count() > 0, '原有空状态保留')
+      const composer = page.getByRole('textbox', { name: '提问输入框' })
+      await composer.fill('还有一个问题')
+      assert.equal(await page.getByRole('button', { name: '发送提问' }).isDisabled(), true, '无知识库时发送键仍禁用')
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('R9-6 建议接口失败时首页仍可用且无演示问题', { timeout: 90000 }, async () => {
+    const { context, page, mock, pageErrors } = await openHome({ failSuggestions: true })
+    try {
+      await page.locator('.kb-tile', { hasText: '员工手册' }).waitFor({ timeout: 20000 })
+      await waitFor(() => mock.state.suggestionRequests >= 1, '建议接口已请求')
+      await page.locator('.c-scope', { hasText: '员工手册' }).waitFor({ timeout: 10000 })
+      const composer = page.getByRole('textbox', { name: '提问输入框' })
+      await waitFor(() => composer.isEnabled(), '提问框仍可用', 20000)
+      await page.waitForTimeout(400)
+      assert.equal(await page.locator('.c-suggest-chip').count(), 0, '建议接口失败时不渲染建议按钮')
+      const bodyText = await page.locator('body').innerText()
+      assert.ok(!bodyText.includes('试着问'), '建议接口失败时隐藏「试着问」区域')
+      for (const demo of DEMO_QUESTIONS) {
+        assert.ok(!bodyText.includes(demo), `建议失败时不应回退演示问题：${demo}`)
+      }
+      assert.ok(!bodyText.includes('建议加载失败（测试）'), '建议接口失败不显示阻塞性错误')
+      assert.equal(await page.locator('.c-ask-error').count(), 0, '提问框区域不应出现错误提示')
+
+      await composer.fill('建议失败也能提问')
+      await composer.press('Enter')
+      await waitFor(() => new URL(page.url()).hash === '#/chat/10', '建议失败不影响创建会话')
+      await waitFor(() => mock.state.createRequests.length === 1, '建会话请求已发出')
+      assert.deepEqual(mock.state.createRequests[0].kb_ids, [1])
+      await waitFor(() => mock.state.askRequests.length === 1, '自动流式提问已发出')
+      assert.equal(mock.state.askRequests[0].body.question, '建议失败也能提问')
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('R9 知识库列表重试时同步重新拉取建议', { timeout: 90000 }, async () => {
+    const { context, page, mock, pageErrors } = await openHome({
+      failKbs: true,
+      failSuggestions: true,
+    })
+    try {
+      await page.getByText('知识库列表加载失败').first().waitFor({ timeout: 20000 })
+      await waitFor(() => mock.state.suggestionRequests >= 1, '首屏建议已请求')
+      mock.state.failKbs = false
+      mock.state.failSuggestions = false
+
+      await page.locator('.c-inline-state').getByRole('button', { name: '重试' }).click()
+      await page.locator('.kb-tile', { hasText: '员工手册' }).waitFor({ timeout: 20000 })
+      await waitFor(() => mock.state.suggestionRequests >= 2, '重试列表时同步重拉建议')
+      await waitFor(
+        async () => (await page.locator('.c-suggest-chip').count()) === DEFAULT_SUGGESTIONS.length,
+        '重试后建议区恢复',
+      )
+      assert.ok(await page.locator('.c-suggest').getByText('试着问', { exact: true }).count() > 0)
       assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
     } finally {
       await context.close()

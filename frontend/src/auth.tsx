@@ -26,6 +26,8 @@ interface AuthState {
   levelOf: (kbId: number) => GrantLevel | null
   canManage: (kbId: number) => boolean
   login: (username: string, password: string) => Promise<User>
+  /** 清掉本地登录态与令牌（不发登出请求，用于改密后旧令牌已失效等场景）。 */
+  clearSession: () => void
   logout: () => Promise<void>
   refreshMe: () => Promise<MeResponse | null>
   mustChangePassword: boolean
@@ -148,6 +150,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user
   }, [])
 
+  const clearSession = useCallback(() => {
+    clearPendingAsk()
+    setToken(null)
+    setUser(null)
+    setPermissions(null)
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
@@ -184,12 +193,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       levelOf,
       canManage,
       login,
+      clearSession,
       logout,
       refreshMe,
       mustChangePassword: Boolean(user?.must_change_password),
       clearMustChange,
     }),
-    [user, permissions, loading, levelOf, canManage, login, logout, refreshMe, clearMustChange],
+    [user, permissions, loading, levelOf, canManage, login, clearSession, logout, refreshMe, clearMustChange],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

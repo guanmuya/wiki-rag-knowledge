@@ -652,7 +652,9 @@ def test_human_edit_wins_over_unreported_source_deletion(race_env, tmp_path, mon
         assert (result["created"], result["updated"], result["skipped"]) == (0, 0, 1), result
         assert any("人工校对" in note for note in result["notes"]), result
         page = observer.get(models.WikiPage, case["page"])
-        assert page.human_locked and page.status == models.WikiPageStatus.needs_review.value
+        # R5：重建期间被人工保存锁定的页面不再降级 needs_review，DB 状态保持人工保存时的 published；
+        # 本用例被删的是来源 1，人工版本仅继承仍存活的来源 2，故对员工同样可见（下方断言 200）。
+        assert page.human_locked and page.status == models.WikiPageStatus.published.value
         assert page.current_version_id == human["version"]
         version = observer.get(models.WikiPageVersion, human["version"])
         assert version.origin == "human" and version.content_md == human_content

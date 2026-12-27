@@ -5,6 +5,7 @@ import type { ChunkPreview, DocumentItem, KnowledgeBase, Task } from '../types'
 import {
   errorText,
   formatBytes,
+  friendlyErrorDetail,
   formatNumber,
   formatTime,
   isRunningStatus,
@@ -327,8 +328,9 @@ export default function DocumentsTab({
       dataIndex: 'filename',
       render: (_: unknown, doc: DocumentItem) => {
         const latest = latestOf(doc)
-        const detail =
-          latest?.status_detail || (latest?.status === 'success' ? '' : doc.status_detail)
+        const detail = friendlyErrorDetail(
+          latest?.status_detail || (latest?.status === 'success' ? '' : doc.status_detail),
+        )
         return (
           <div>
             <div className="truncate strong" style={{ maxWidth: 360 }} title={doc.filename}>

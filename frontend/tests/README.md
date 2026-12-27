@@ -15,13 +15,17 @@ cd frontend
 pnpm test
 ```
 
-`pnpm test` 即 `node --test tests/e2e.test.mjs tests/home.test.mjs tests/error-hints.test.mjs tests/agent-no-kb.test.mjs tests/usage-page.test.mjs tests/ui-controls.test.mjs tests/theme.test.mjs`，
-把七个测试文件都跑一遍（新增测试文件记得同步写进这个脚本）：
+`pnpm test` 即 `node --test tests/e2e.test.mjs tests/home.test.mjs tests/chat-suggestions.test.mjs tests/dialogs-and-forms.test.mjs tests/auth-and-forms.test.mjs tests/friendly-errors.test.mjs tests/error-hints.test.mjs tests/agent-no-kb.test.mjs tests/usage-page.test.mjs tests/ui-controls.test.mjs tests/theme.test.mjs`，
+把十一个测试文件都跑一遍（新增测试文件记得同步写进这个脚本）：
 
 | 文件 | 内容 | 用例数 |
 | --- | --- | --- |
 | `tests/e2e.test.mjs` | 真实 Chromium + Vite 的主链路 E2E（后端换成确定性 mock） | 5 |
-| `tests/home.test.mjs` | 真实 Chromium + Vite：方向 C 对话优先首页（一步式提问与交接单边界、空状态与禁用态、头像菜单键盘模型、错误重试、新建知识库立即关闭、小卡语义） | 6 |
+| `tests/home.test.mjs` | 真实 Chromium + Vite：方向 C 对话优先首页（一步式提问与交接单边界、空状态与禁用态、头像菜单键盘模型、错误重试、新建知识库立即关闭、小卡语义；`partial` 库首页徽标计数、真实建议与隐藏边界、知识库列表重试同步重拉建议） | 14 |
+| `tests/chat-suggestions.test.mjs` | 真实 Chromium + Vite：助手消息的可点击建议问题（历史消息与流式结算、点击只填入不自动发送、刷新后仍可用、resource/缺字段不产生按钮） | 2 |
+| `tests/dialogs-and-forms.test.mjs` | 真实 Chromium + Vite：模型设置弹窗的供应商显示（R3）、弹窗关闭过程不闪「错误的下一个对话框」（R4）、供应商/模型弹窗错误随输入清除（R7-6） | 10 |
+| `tests/auth-and-forms.test.mjs` | 真实 Chromium + Vite：首次登录强制改密后自动重新登录与失败兜底（R6）、初始化/新建知识库/新建用户/重置密码/登录页表单错误随输入清除（R7-1~5） | 9 |
+| `tests/friendly-errors.test.mjs` | 真实 Chromium + Vite：极短文档失败原因在首页小卡、设置页、文档页签、任务中心只显示友好文案（R8-4） | 4 |
 | `tests/error-hints.test.mjs` | 纯 Node，不需要浏览器：失败文案单一来源的回归（体检清单 P2-6） | 5 |
 | `tests/agent-no-kb.test.mjs` | 纯 Node 静态扫描：个人 Agent 不再接知识库的回归 | 5 |
 | `tests/usage-page.test.mjs` | 真实 Chromium + Vite：管理员用量页（六张指标卡、趋势图切换、未计价提示、单价面板） | 4 |
@@ -38,7 +42,11 @@ CI（`.github/workflows/ci.yml`）在 `windows-latest` 上跑同一条命令，�
 在固定端口 `15173`（`strictPort: true`）启动 dev server，测试结束后自动关闭；
 可用环境变量 `E2E_PORT` 改端口。`tests/usage-page.test.mjs` 用另一个端口 `15174`
 （`USAGE_E2E_PORT` 可改）、`tests/theme.test.mjs` 用 `15175`（`THEME_E2E_PORT` 可改）、
-`tests/home.test.mjs` 用 `15176`（`HOME_E2E_PORT` 可改），
+`tests/home.test.mjs` 用 `15176`（`HOME_E2E_PORT` 可改）、
+`tests/chat-suggestions.test.mjs` 用 `15177`（`CHAT_SUGGEST_E2E_PORT` 可改）、
+`tests/dialogs-and-forms.test.mjs` 用 `15178`（`DIALOGS_E2E_PORT` 可改）、
+`tests/auth-and-forms.test.mjs` 用 `15179`（`AUTH_E2E_PORT` 可改）、
+`tests/friendly-errors.test.mjs` 用 `15180`（`FRIENDLY_E2E_PORT` 可改），
 各自带独立的 Vite 缓存目录，因为 `node --test` 会并行跑这些文件。
 需要本机装有 Playwright 的 Chromium：
 

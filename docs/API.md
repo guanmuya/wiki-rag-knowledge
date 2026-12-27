@@ -187,6 +187,7 @@
 | POST | `/api/conversations/{id}/ask` | `{question,kb_ids?,top_k?,model_config_id?}` → `{content, message, evidence, route, usage, insufficient, citations, suggestions, refusal_reason, denied}` |
 | POST | `/api/conversations/{id}/ask/stream` | 同上请求体；SSE 流式推送思考步骤、答案增量与最终结果（见 7.1） |
 | GET | `/api/chat/models` | 问答页模型下拉：`{items:[{id,model,label,provider,is_default,display}],default_id}`；对所有登录用户开放，只列启用中的对话模型 |
+| GET | `/api/chat/suggestions` | 首页「试着问」建议：`{items:[{kb_name,kind:"question",title,question}],total}`；按权限取当前用户可访问知识库的真实标题（Wiki 页面标题 → Wiki 章节标题 → 未删除文档分块 heading），最多 5 条、主题去重；无可用标题返回空列表，不回退演示问题 |
 | POST | `/api/search/preview` | `{kb_ids,query}` → `{evidence, routes, stats, denied, context_preview, usage}`（不生成回答，用于调参/实验） |
 
 `model_config_id` 可选：指定本轮问答使用的对话模型（`cfg_override`），不传则沿用模型设置里解析出的默认模型；传了未启用、非 `llm` 用途或供应商已停用的 id 会先于落库返回 400。`default_id` 用与问答相同的 `llm.resolve_model()` 解析。界面在发送默认模型提问前刷新默认值，并将该模型固定到本轮。显式指定模型时，生成模型错误只返回类别与状态码；查询向量化错误同样只返回类别与状态码，避免暴露供应商地址或凭据。

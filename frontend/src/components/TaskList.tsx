@@ -3,6 +3,7 @@ import type { Task } from '../types'
 import {
   errorText,
   formatSince,
+  friendlyErrorDetail,
   formatTime,
   isRunningStatus,
   taskStatusClass,
@@ -246,9 +247,9 @@ export default function TaskList({
             ) : null}
 
             {task.error ? (
-              <div className="task-error">{task.error}</div>
+              <div className="task-error">{friendlyErrorDetail(task.error)}</div>
             ) : task.last_error && running ? (
-              <div className="tiny muted">上次失败：{task.last_error}</div>
+              <div className="tiny muted">上次失败：{friendlyErrorDetail(task.last_error)}</div>
             ) : null}
 
             {task.attempts > 1 || (task.retry_count ?? 0) > 0 ? (

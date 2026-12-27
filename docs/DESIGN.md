@@ -143,7 +143,7 @@ Map 调用本身是 `TOPIC_PROMPT`：`max_topics = MAX_TOPICS = 12`、`temperatu
 - 分片覆盖：`全库共 {N} 个分块，按字符预算分 {M} 片归纳后合并（单片摘录 {X} 字，未丢弃任何分块）`——**仅在 M > 1 时写**，单片库没有这条 note。
 - 主题超限：`合并后共 {K} 个主题，按证据数量保留前 60 个；其余内容仍可通过分块检索命中`。
 - 主题定位失败：`《标题》未能定位到有效原文片段（编号 [...]），已跳过`。
-- 人工锁定：`《标题》已人工校对，本次生成进入待审，不覆盖`。
+- 人工锁定：`《标题》已人工校对，本次跳过，不覆盖当前版本`（保持原状态，不再降级为待校对）。
 
 **没有静默丢弃**是这一层的设计底线：要么进 Wiki，要么在 notes 里说明为什么没进，要么仍在分块索引里可检索。
 
@@ -451,7 +451,7 @@ Message.content          回答正文，结论后带 [编号]
 
 ### 10.2 Wiki 人工校对保护
 
-`WikiPage.human_locked` 是布尔标记。`PUT /api/kbs/{id}/wiki/pages/{slug}` 保存人工版本时置 `True`，`origin = "human"` 写进 `WikiPageVersion`。重建时 `build_wiki()` 遇到 `page.human_locked and not force` 的页面，把状态从 `published` 降为 `needs_review`，正文不动，`pages_skipped += 1` 并在 `notes` 里写「已人工校对，本次生成进入待审，不覆盖」；用户可选择 `POST .../unlock` 解除锁定。这条设计的价值在于：自动整理的质量不可能稳定高于人工校对，而重建是常态操作（每次文档入库都会触发）。没有锁定保护，任何一次上传都会把校对成果冲掉。
+`WikiPage.human_locked` 是布尔标记。`PUT /api/kbs/{id}/wiki/pages/{slug}` 保存人工版本时置 `True`，`origin = "human"` 写进 `WikiPageVersion`。重建时 `build_wiki()` 遇到 `page.human_locked and not force` 的页面直接跳过：保持原有状态（`published` 仍为 `published`），正文、版本与锁定标记都不动，`pages_skipped += 1` 并在 `notes` 里写「已人工校对，本次跳过，不覆盖当前版本」；用户可选择 `POST .../unlock` 解除锁定（解除后为 `human_locked: false`、`status: published`，下次重建可正常覆盖）。`needs_review` 只保留给「来源已删除，待复核」等真实待复核场景。这条设计的价值在于：自动整理的质量不可能稳定高于人工校对，而重建是常态操作（每次文档入库都会触发）。没有锁定保护，任何一次上传都会把校对成果冲掉。
 
 人工校对触发的章节重建**不是任务**，而是一次同步请求里的向量化，因此单独以 `kind="wiki_edit"` 写一条成本流水（`routers/wiki.py:179`），并在响应里返回 `usage`（`routers/wiki.py:185`）。不记这笔，「人工校对后机器成本下降」的结论会被系统性高估。
 

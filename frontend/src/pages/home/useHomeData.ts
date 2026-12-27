@@ -5,6 +5,7 @@ import type {
   Conversation,
   KnowledgeBase,
   MetaInfo,
+  SuggestionItem,
   Task,
 } from '../../types'
 
@@ -19,6 +20,7 @@ export function useHomeData() {
   const convSeq = useRef(0)
   const taskSeq = useRef(0)
   const modelSeq = useRef(0)
+  const suggestionSeq = useRef(0)
 
   const [kbs, setKbs] = useState<KnowledgeBase[]>([])
   const [kbsLoading, setKbsLoading] = useState(true)
@@ -38,6 +40,7 @@ export function useHomeData() {
   const [modelDefaultId, setModelDefaultId] = useState<number | null>(null)
   const [modelsLoading, setModelsLoading] = useState(true)
   const [modelsError, setModelsError] = useState<unknown>(null)
+  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([])
 
   useEffect(() => {
     mounted.current = true
@@ -52,7 +55,10 @@ export function useHomeData() {
     setKbsError(null)
     try {
       const data = await kbApi.list()
-      if (mounted.current && seq === kbSeq.current) setKbs(data.items ?? [])
+      if (mounted.current && seq === kbSeq.current) {
+        setKbs(data.items ?? [])
+        if ((data.items ?? []).length === 0) setSuggestions([])
+      }
     } catch (err) {
       if (mounted.current && seq === kbSeq.current) setKbsError(err)
     } finally {
@@ -105,8 +111,30 @@ export function useHomeData() {
     }
   }, [])
 
+  const loadSuggestions = useCallback(async () => {
+    const seq = ++suggestionSeq.current
+    try {
+      const data = await chatApi.suggestions()
+      if (mounted.current && seq === suggestionSeq.current) {
+        const items = Array.isArray(data?.items)
+          ? data.items.filter((item) => item && item.kind === 'question' && Boolean(item.question))
+          : []
+        setSuggestions(items)
+      }
+    } catch {
+      // 建议接口失败不阻塞首页：隐藏「试着问」，不显示错误提示
+      if (mounted.current && seq === suggestionSeq.current) setSuggestions([])
+    }
+  }, [])
+
+  // 首页的知识库刷新（新建、失败重试）都要同步重拉建议，避免展示过期标题或长期隐藏。
+  const reloadKbs = useCallback(async () => {
+    await Promise.all([loadKbs(), loadSuggestions()])
+  }, [loadKbs, loadSuggestions])
+
   useEffect(() => {
     void loadKbs()
+    void loadSuggestions()
     void loadConversations()
     void loadTasks()
     void loadModels()
@@ -122,13 +150,13 @@ export function useHomeData() {
     return () => {
       alive = false
     }
-  }, [loadKbs, loadConversations, loadTasks, loadModels])
+  }, [loadKbs, loadSuggestions, loadConversations, loadTasks, loadModels])
 
   return {
     kbs,
     kbsLoading,
     kbsError,
-    reloadKbs: loadKbs,
+    reloadKbs,
     conversations,
     convLoading,
     convError,
@@ -143,5 +171,6 @@ export function useHomeData() {
     modelsLoading,
     modelsError,
     reloadModels: loadModels,
+    suggestions,
   }
 }

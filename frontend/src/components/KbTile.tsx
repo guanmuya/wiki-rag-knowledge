@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { KnowledgeBase } from '../types'
-import { formatNumber, kbStatusLabel, modeLabel } from '../utils'
+import { formatNumber, friendlyErrorDetail, kbStatusLabel, modeLabel } from '../utils'
 import { IconBook, IconChart, IconMessage, IconSparkle } from './icons'
 
 /** 知识库小卡的图标底色调，只用现有语义色：主色 / 成功 / 警告。 */
@@ -38,7 +38,7 @@ export default function KbTile({
   const statusLabel = kbStatusLabel(kb.status, kb.status_label)
 
   return (
-    <article className="kb-card kb-tile" title={kb.status_detail || undefined}>
+    <article className="kb-card kb-tile" title={friendlyErrorDetail(kb.status_detail) || undefined}>
       <Link className="kb-tile-link" to={to}>
         <div className="kb-tile-top">
           <span className={`hb-ktile sm ${tone}`} aria-hidden="true">

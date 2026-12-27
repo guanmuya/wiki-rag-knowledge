@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { errorText } from '../utils'
@@ -7,7 +7,7 @@ import { authApi, metaApi } from '../api'
 import type { MetaInfo } from '../types'
 
 export default function LoginPage() {
-  const { user, loading, login, mustChangePassword, clearMustChange, refreshMe } = useAuth()
+  const { user, loading, login, mustChangePassword, clearMustChange, clearSession } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [username, setUsername] = useState('')
@@ -24,6 +24,8 @@ export default function LoginPage() {
   const [pwdError, setPwdError] = useState('')
 
   const from = (location.state as { from?: string } | null)?.from || '/'
+  const usernameRef = useRef(username)
+  usernameRef.current = username
 
   useEffect(() => {
     let alive = true
@@ -91,12 +93,33 @@ export default function LoginPage() {
     setPwdBusy(true)
     try {
       await authApi.changePassword(oldPwd, newPwd)
-      clearMustChange()
-      setPwdOpen(false)
-      await refreshMe()
-      navigate(from, { replace: true })
     } catch (err) {
       setPwdError(errorText(err))
+      setPwdBusy(false)
+      return
+    }
+    // change-password 成功后旧令牌已被后端撤销：先清掉旧令牌与待改密用户态，
+    // 保证后续自动登录、/auth/me 与业务请求都绝不再携带旧令牌。
+    const loginUsername = usernameRef.current.trim() || user?.username || ''
+    clearSession()
+    try {
+      await login(loginUsername, newPwd)
+      setPassword('')
+      setOldPwd('')
+      setConfirmPwd('')
+      setPwdOpen(false)
+      clearMustChange()
+      navigate(from, { replace: true })
+    } catch {
+      // 密码已改成功但自动重登失败：停留登录页，保留用户名、清空密码，提示手动重登。
+      clearSession()
+      setPassword('')
+      setOldPwd('')
+      setNewPwd('')
+      setConfirmPwd('')
+      setPwdError('')
+      setPwdOpen(false)
+      setError('密码已修改，请使用新密码重新登录')
     } finally {
       setPwdBusy(false)
     }
@@ -152,7 +175,10 @@ export default function LoginPage() {
           <Field label="用户名" required>
             <TextInput
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                setError('')
+              }}
               placeholder="请输入用户名"
               autoComplete="username"
               autoFocus
@@ -162,7 +188,10 @@ export default function LoginPage() {
             <TextInput
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError('')
+              }}
               placeholder="请输入密码"
               autoComplete="current-password"
             />
@@ -199,7 +228,10 @@ export default function LoginPage() {
             <TextInput
               type="password"
               value={oldPwd}
-              onChange={(e) => setOldPwd(e.target.value)}
+              onChange={(e) => {
+                setOldPwd(e.target.value)
+                setPwdError('')
+              }}
               autoComplete="current-password"
             />
           </Field>
@@ -207,7 +239,10 @@ export default function LoginPage() {
             <TextInput
               type="password"
               value={newPwd}
-              onChange={(e) => setNewPwd(e.target.value)}
+              onChange={(e) => {
+                setNewPwd(e.target.value)
+                setPwdError('')
+              }}
               autoComplete="new-password"
               placeholder="至少 10 位，含大写、小写、数字、符号三类"
             />
@@ -216,7 +251,10 @@ export default function LoginPage() {
             <TextInput
               type="password"
               value={confirmPwd}
-              onChange={(e) => setConfirmPwd(e.target.value)}
+              onChange={(e) => {
+                setConfirmPwd(e.target.value)
+                setPwdError('')
+              }}
               autoComplete="new-password"
             />
           </Field>

@@ -4,6 +4,7 @@ import type { KbMode, KnowledgeBase, Task } from '../types'
 import {
   errorText,
   formatTime,
+  friendlyErrorDetail,
   modeLabel,
   taskStatusClass,
   usePolling,
@@ -220,7 +221,7 @@ export default function SettingsTab({
                 <dt>库状态</dt>
                 <dd>
                   <Badge tone={taskStatusClass(kb.status)}>{kb.status_label}</Badge>
-                  {kb.status_detail ? <span className="tiny muted"> {kb.status_detail}</span> : null}
+                  {kb.status_detail ? <span className="tiny muted"> {friendlyErrorDetail(kb.status_detail)}</span> : null}
                 </dd>
                 <dt>分块索引</dt>
                 <dd>

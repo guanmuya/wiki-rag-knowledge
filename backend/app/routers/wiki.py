@@ -48,7 +48,7 @@ def wiki_tree(kb_id: int, db: Session = Depends(get_db),
         "items": items, "total": len(items),
         "mode": kb.mode, "mode_label": serializers.MODE_LABEL.get(kb.mode, kb.mode),
         "wiki_ready": serializers.wiki_ready(db, kb_id),
-        "status_detail": kb.status_detail,
+        "status_detail": serializers.error_text.normalize_public_error(kb.status_detail),
         "empty_reason": "" if pages else (
             "暂无可查看的 Wiki 页面。文档入库会触发生成；如页面暂不可用，请查看任务或联系管理员。"
             if kb.mode == models.KbMode.wiki.value else
@@ -127,8 +127,8 @@ def update_wiki_page(kb_id: int, slug: str, body: schemas.WikiPageUpdateIn,
                      db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
     kb = _require(db, user, kb_id, level="manage")
     page = _page_for_user(db, user, kb_id, slug)
-    content = body.content_md.strip()
-    if len(content) < 10:
+    content = body.content_md
+    if len(content.strip()) < 10:
         raise HTTPException(status_code=400, detail="正文内容过短")
 
     previous_version_id = page.current_version_id
@@ -274,4 +274,4 @@ def unlock_page(kb_id: int, slug: str, db: Session = Depends(get_db),
     db.add(page)
     audit(db, user, "unlock_wiki", target=page.slug)
     db.commit()
-    return {"ok": True, "human_locked": False}
+    return {"ok": True, "human_locked": False, "status": page.status}

@@ -7,7 +7,7 @@
   绝不在片内从 1 重编——历史上正是因为离线分支用全量编号、下游只在前 60 条里
   查找，80 块时 12 个主题只出 1 页。
 - 每个页面必须挂回原文证据（chunk_id + 引文 + 位置），不允许只留摘要。
-- 人工校对过的页面（human_locked）重新生成时进入待审队列，不静默覆盖。
+- 人工校对过的页面（human_locked）重建时直接跳过：正文、版本、状态与锁定标记均不变，不静默覆盖。
 - 生成是幂等的：同一主题 slug 复用页面，版本号递增，不产生重复页面。
 """
 from __future__ import annotations
@@ -606,16 +606,6 @@ def build_wiki(db: Session, kb: models.KnowledgeBase, *, force: bool = False,
         topics = [topics[i] for i in sorted(keep)]
 
     taken: set[str] = set()
-    pending_review: list[str] = []
-
-    def mark_pending_review() -> None:
-        # 由调用方持短写锁。重新读取以免覆盖生成期间的人工解锁或修改。
-        for pending_slug in pending_review:
-            pending = _page_by_slug(db, kb.id, pending_slug, for_update=True)
-            if pending and pending.human_locked:
-                pending.status = models.WikiPageStatus.needs_review.value
-                db.add(pending)
-        pending_review.clear()
 
     if on_progress:
         on_progress("pages", 0, len(topics))
@@ -656,19 +646,16 @@ def build_wiki(db: Session, kb: models.KnowledgeBase, *, force: bool = False,
         taken.add(slug)
         page = _page_by_slug(db, kb.id, slug)
         if page and page.human_locked and not force:
-            # 先短锁复查；待审变更延后到下一个页面发布事务，避免进度回调
-            # 或模型调用内部的提交提前落库，也不在网络调用期间持有写锁。
+            # 短锁复查，避免模型调用前状态已变化；跳过页不做任何写入，保持原状态。
             _lock_wiki_write(db, kb.id)
             if check_cancel:
                 check_cancel()
             page = _page_by_slug(db, kb.id, slug, for_update=True)
             locked = bool(page and page.human_locked)
-            if locked:
-                pending_review.append(slug)
             db.commit()
             if locked:
                 result.pages_skipped += 1
-                result.notes.append(f"《{title}》已人工校对，本次生成进入待审，不覆盖")
+                result.notes.append(f"《{title}》已人工校对，本次跳过，不覆盖当前版本")
                 if on_progress:
                     on_progress("pages", order + 1, len(topics))
                 if check_cancel:
@@ -731,14 +718,12 @@ def build_wiki(db: Session, kb: models.KnowledgeBase, *, force: bool = False,
             check_cancel()
         page = _page_by_slug(db, kb_id, slug, for_update=True)
         if page and page.human_locked and not force:
-            mark_pending_review()
-            page.status = models.WikiPageStatus.needs_review.value
-            db.add(page)
+            # 生成期间被人工保存锁定：直接跳过，不覆盖人工版本，也不改动页面状态。
             if on_publish:
                 on_publish()
             db.commit()
             result.pages_skipped += 1
-            result.notes.append(f"《{title}》已人工校对，本次生成进入待审，不覆盖")
+            result.notes.append(f"《{title}》已人工校对，本次跳过，不覆盖当前版本")
             if on_progress:
                 on_progress("pages", order + 1, len(topics))
             if check_cancel:
@@ -747,7 +732,6 @@ def build_wiki(db: Session, kb: models.KnowledgeBase, *, force: bool = False,
 
         # A caller may catch this error and commit; check before changing pages.
         _validate_sources(db, source_snapshots)
-        mark_pending_review()
         created = page is None
         if created:
             page = models.WikiPage(
@@ -807,16 +791,6 @@ def build_wiki(db: Session, kb: models.KnowledgeBase, *, force: bool = False,
             on_progress("pages", order + 1, len(topics))
         if check_cancel:
             check_cancel()
-
-    if pending_review:
-        # 没有后续页面发布时也要落下待审状态；检查后再在短锁内复查。
-        _lock_wiki_write(db, kb.id)
-        if check_cancel:
-            check_cancel()
-        mark_pending_review()
-        if on_publish:
-            on_publish()
-        db.commit()
 
     # 2. 页面间关联：同主题共享证据的页面互为关联
     db.flush()

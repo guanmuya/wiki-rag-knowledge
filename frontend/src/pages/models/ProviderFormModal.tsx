@@ -127,6 +127,7 @@ export function useProviderForm({
     setPProtocol,
     pBusy,
     pError,
+    setPError,
     clearKeyOpen,
     setClearKeyOpen,
     openProvider,
@@ -157,6 +158,7 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
     setPProtocol,
     pBusy,
     pError,
+    setPError,
     clearKeyOpen,
     setClearKeyOpen,
     submitProvider,
@@ -187,6 +189,7 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             <Select
               value={pPreset}
               onChange={(e) => {
+                setPError('')
                 const preset = PROVIDER_PRESETS.find((item) => item.name === e.target.value)
                 setPPreset(e.target.value)
                 if (preset) {
@@ -217,6 +220,7 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             onChange={(e) => {
               setPName(e.target.value)
               setPPreset('')
+              setPError('')
             }}
             placeholder="例如：OpenAI"
             autoFocus
@@ -228,6 +232,7 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             onChange={(e) => {
               setPBase(e.target.value)
               setPPreset('')
+              setPError('')
             }}
             className="mono"
             placeholder="接口根地址，例如 https://api.openai.com/v1"
@@ -239,6 +244,7 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             onChange={(e) => {
               setPProtocol(e.target.value as ProviderProtocol)
               setPPreset('')
+              setPError('')
             }}
           >
             {PROTOCOL_OPTIONS.map((opt) => (
@@ -262,12 +268,13 @@ export function ProviderFormModal({ form }: { form: ProviderForm }) {
             onChange={(e) => {
               setPKey(e.target.value)
               setPKeyNotice('')
+              setPError('')
             }}
             placeholder={providerModal !== 'create' ? '留空不修改' : 'sk-...'}
             autoComplete="new-password"
           />
         </Field>
-        <Checkbox checked={pEnabled} onChange={(e) => setPEnabled(Boolean(e.target.checked))}>
+        <Checkbox checked={pEnabled} onChange={(e) => { setPEnabled(Boolean(e.target.checked)); setPError('') }}>
           启用该供应商
         </Checkbox>
         {providerModal !== 'create' && providerModal?.has_key ? (
