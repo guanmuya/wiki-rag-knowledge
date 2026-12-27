@@ -502,25 +502,48 @@ def _looks_like_table_row(text: str) -> bool:
 # 句首礼貌/范围修饰语：属于问法包装而非主题本身（剥掉后剩余部分仍须完整匹配主题）。
 _QUESTION_LEAD_RE = re.compile(
     r"^(?:请问|请问一下|麻烦问一下|麻烦|帮我查一下|帮我|帮忙|我想知道|想问一下|想问下|"
-    r"想知道|查一下|找一下|关于|有关|公司)+"
+    r"想知道|查一下|找一下|有什么|有哪些|关于|有关|公司)+"
+)
+# 句首疑问框架：情态、否定、范围词在句首时是问法包装，不是主题名词。裸「能 / 要 / 会」
+# 只在后接动作或疑问成分时剥离，避免伤到「能源标准」「要求」「会计」这类以该字开头的名词。
+_QUESTION_FRAME_LEAD_RE = re.compile(
+    r"^(?:没有|没|不是|难道|到底|究竟|可以|可不可以|能不能|能够|是否|能否|可否|需要|应该|应当|"
+    r"能(?:休|请|报|报销|用|申请|办理|享受|领取|拿|达到|超过|提|提交|审批|审|算|计算|发)|"
+    r"要(?:提前|休|请|报|报销|申请|办理|提交|审批|多|几|多少|多久|多长时间)|"
+    r"会(?:休|过期|作废|清零|失效|影响|扣|算|有|被|需要|要求))"
 )
 # 强疑问标记（疑问词、正反疑问框架与句末语气词）：在一个中文子句里，主题名词短语通常
 # 位于第一个强疑问标记之前（如「年假是不是 5 天」的「年假」、「一线城市住宿上限是多少」的
 # 「一线城市住宿上限」）。按标记位置截取，疑问词后面的数值、「吗」「规定」等都不再进入主题。
 _STRONG_QUESTION_RE = re.compile(
     r"是不是|有没有|有没|可不可以|能不能|是否|能否|可否|"
-    r"怎么样|什么样|怎么|怎样|如何|什么|多少|几(?:天|号|次|件|个|折|点|年|月)|"
+    r"怎么样|什么样|怎么|怎样|如何|什么|多少|多久|多长时间|"
+    r"几(?:天|号|次|件|个|折|点|年|月|周|小时|分钟|元|块|项|条|人|位|名|张|页|套|台|本|份)|"
     r"哪些|哪个|哪里|哪儿|为什么|为啥|为何|吗|呢"
 )
-# 弱谓语助动词（有 / 是 / 会 / 能）：后接数字、空格、「不 / 的 / 几 / 吗 / 呢」或子句末尾时，
+# 弱谓语助动词（有 / 是 / 为 / 会 / 能）：后接数字、空格、「不 / 的 / 几 / 吗 / 呢」或子句末尾时，
 # 是引出数值或判断的疑问谓语（如「差旅住宿标准有 600 元吗」的「有」），从这里截断主题。
-_WEAK_PREDICATE_RE = re.compile(r"[有是会能](?=\s|\d|不|的|吗|呢|几|$)")
+_WEAK_PREDICATE_RE = re.compile(r"[有是为会能](?=\s|\d|不|的|吗|呢|几|$)")
+# 句中疑问框架（主题之后的问法成分）：截断在「可以休 / 能报销 / 有规定 / 没有 / 最多 /
+# 通常」等之前，不把它们当成主题名词必须逐字命中的一部分。
+_QUESTION_FRAME_RE = re.compile(
+    r"可不可以|可以|能不能|能够|能否|可否|是否|需要|应该|应当|"
+    r"允许(?:休|请|报|报销|用|申请|办理|享受|领取|提交|审批|达到|超过)|"
+    r"必须(?:休|请|报|报销|用|申请|办理|享受|领取|提交|审批|达到|超过)|"
+    r"能(?:休|请|报|报销|用|申请|办理|享受|领取|拿|达到|超过|提|提交|审批|审|算|计算|发)|"
+    r"可(?:休|请|报|报销|用|申请|办理|享受|领取|拿|达到|超过|提|提交|审批|审|算|计算|发)|"
+    r"要(?:提前|休|请|报|报销|申请|办理|提交|审批|多|几|多少|多久|多长时间)|"
+    r"会(?:休|过期|作废|清零|失效|影响|扣|算|有|被|需要|要求)|"
+    r"没有|"
+    r"有(?=规定|要求|限制|条件|流程|制度|政策|办法|说明|相关|什么|哪些|多少)|"
+    r"最多|最少|至少|至多|大约|大概|一般|通常|最长|最短|最高|最低"
+)
 # 纯数字（含数字+量词）token 是被询问的数值或条件参数，不是主题名词本身。
 _NUMBER_VALUE_RE = re.compile(r"^\d+(?:\.\d+)?(?:元|块|天|号|年|月|日|小时|分钟|次|件|个|折|%|％)?$")
 # 「怎么报销差旅费」这类疑问词在句首的问句：疑问词后紧接常见动作动词且后面还有宾语时，
 # 跳过领起动作动词，取后面的名词宾语作为主题。
 _LEADING_VERB_RE = re.compile(
-    r"^(?:规定|办理|报销|申请|申领|领取|开具|提交|查询|计算|预约|退款|退货|付款|缴费)(.+)$"
+    r"^(?:规定|办理|报销|申请|申领|领取|开具|提交|查询|计算|预约|退款|退货|付款|缴费|休)(.+)$"
 )
 _EN_FILLERS = frozenset({
     "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
@@ -547,21 +570,31 @@ def _strip_polite_lead(s: str) -> str:
     while s and s != prev:
         prev = s
         s = _QUESTION_LEAD_RE.sub("", s)
+        s = _QUESTION_FRAME_LEAD_RE.sub("", s)
         s = re.sub(r"[吗呢嘛吧啊呀的]+$", "", s)
     return s
 
 
 def _topic_np_from_run(run: str) -> str:
     """从一个中文连续片段中提取主题名词短语（截断在第一个疑问标记/弱谓语之前）。"""
-    cut = len(run)
-    m = _STRONG_QUESTION_RE.search(run)
+    yes_no = bool(re.search(r"[吗呢]$", (run or "").strip()))
+    s = _strip_polite_lead((run or "").strip())
+    cut = len(s)
+    m = _STRONG_QUESTION_RE.search(s)
     if m:
         cut = min(cut, m.start())
-    m2 = _WEAK_PREDICATE_RE.search(run)
+    m2 = _WEAK_PREDICATE_RE.search(s)
     if m2:
         cut = min(cut, m2.start())
-    head = re.sub(r"[是有会能]+$", "", run[:cut])
+    for m3 in _QUESTION_FRAME_RE.finditer(s):
+        if m3.start() >= 2:
+            cut = min(cut, m3.start())
+            break
+    head = re.sub(r"[是为有会能]+$", "", s[:cut])
     head = _strip_polite_lead(head)
+    if yes_no:
+        head = re.sub(r"^(?:没有|没|不是|有|是)+", "", head)
+        head = _strip_polite_lead(head)
     # 「公司的年假」之类带「的」定语：取右侧中心语（长度 ≥2 时），保留完整名词边界。
     if "的" in head:
         tail = _strip_polite_lead(head.split("的")[-1])
@@ -574,7 +607,8 @@ def _after_leading_question(s_lead: str, match_end: int) -> str:
     """疑问词在句首时，提取疑问词后的名词性宾语作为主题。"""
     rest = s_lead[match_end:]
     rest = re.split(r"[吗呢的]", rest)[0]
-    rest = re.sub(r"^(?:是|有|来|说)+", "", rest)
+    rest = re.sub(r"^(?:没有|没|是|有|来|说)+", "", rest)
+    rest = _strip_polite_lead(rest)
     m_verb = _LEADING_VERB_RE.match(rest)
     if m_verb and len(m_verb.group(1)) >= 2:
         return m_verb.group(1)

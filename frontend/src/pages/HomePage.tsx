@@ -144,7 +144,6 @@ export default function HomePage() {
     modelsError,
     reloadModels,
     suggestions,
-    reloadSuggestions,
   } = useHomeData()
 
   const mounted = useRef(true)
@@ -575,10 +574,7 @@ export default function HomePage() {
       <KbCreateModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={() => {
-          void reloadKbs()
-          void reloadSuggestions()
-        }}
+        onCreated={() => void reloadKbs()}
       />
     </div>
   )

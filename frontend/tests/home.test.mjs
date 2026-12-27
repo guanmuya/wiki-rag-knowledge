@@ -755,4 +755,29 @@ describe('对话优先首页（方向 C）', () => {
       await context.close()
     }
   })
+
+  test('R9 知识库列表重试时同步重新拉取建议', { timeout: 90000 }, async () => {
+    const { context, page, mock, pageErrors } = await openHome({
+      failKbs: true,
+      failSuggestions: true,
+    })
+    try {
+      await page.getByText('知识库列表加载失败').first().waitFor({ timeout: 20000 })
+      await waitFor(() => mock.state.suggestionRequests >= 1, '首屏建议已请求')
+      mock.state.failKbs = false
+      mock.state.failSuggestions = false
+
+      await page.locator('.c-inline-state').getByRole('button', { name: '重试' }).click()
+      await page.locator('.kb-tile', { hasText: '员工手册' }).waitFor({ timeout: 20000 })
+      await waitFor(() => mock.state.suggestionRequests >= 2, '重试列表时同步重拉建议')
+      await waitFor(
+        async () => (await page.locator('.c-suggest-chip').count()) === DEFAULT_SUGGESTIONS.length,
+        '重试后建议区恢复',
+      )
+      assert.ok(await page.locator('.c-suggest').getByText('试着问', { exact: true }).count() > 0)
+      assert.deepEqual(pageErrors, [], `页面不应有未捕获异常：${pageErrors.join('; ')}`)
+    } finally {
+      await context.close()
+    }
+  })
 })

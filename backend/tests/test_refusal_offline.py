@@ -741,3 +741,46 @@ def test_offline_yes_no_unrelated_topic_still_refuses(
     assert data["insufficient"] is True, f"无关主题不能因 yes/no 问法误答：{content[:200]}"
     _assert_structured_refusal(content)
     assert data["refusal_reason"]
+
+
+@pytest.mark.parametrize("question, doc_text, expected_text", [
+    ("年假可以休几天？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    ("年假能休几天？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    ("公司没有年假吗？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    ("公司有年假吗？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    ("年假最多可以休几天？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    ("差旅住宿标准可以报销多少？", "差旅住宿标准：一线城市 600 元。", "600 元"),
+    ("住宿标准有规定吗？", "住宿标准：一线城市住宿上限 600 元每晚。", "一线城市住宿上限"),
+    ("住宿标准为 600 元吗？", "住宿标准：一线城市 600 元。", "600 元"),
+    ("加班餐补没有吗？", "加班餐补标准：每餐 30 元。", "30 元"),
+    ("为什么没有加班餐补？", "加班餐补标准：每餐 30 元。", "30 元"),
+    ("有什么住宿标准？", "住宿标准：一线城市 600 元。", "600 元"),
+])
+def test_offline_modal_and_negated_question_frames_match(
+        app_client, admin_headers, offline_llm, question, doc_text, expected_text):
+    """情态/否定/动作疑问框架（可以休、能休、有规定、没有、最多、为…吗）不进入主题。"""
+    kb = _single_doc_kb(app_client, admin_headers, "制度.md", f"# 制度\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is False, f"有依据的自然问法不应误拒：{content[:240]}"
+    assert data["refusal_reason"] == ""
+    assert expected_text in content
+    assert not content.startswith(REFUSAL_LEAD)
+
+
+@pytest.mark.parametrize("question, doc_text", [
+    ("财务报销标准可以报销多少？", "报销标准说明：差旅住宿上限 600 元每晚。"),
+    ("股票期权可以休几天？", "年假管理办法：正式员工每年享有带薪年假 5 天。"),
+    ("加班餐补有规定吗？", "差旅住宿标准：一线城市 600 元。"),
+])
+def test_offline_modal_frames_do_not_match_unrelated_topic(
+        app_client, admin_headers, offline_llm, question, doc_text):
+    """剥离疑问框架后仍按主题匹配，不能因为「可以休 / 有规定」通用词而误答无关主题。"""
+    kb = _single_doc_kb(app_client, admin_headers, "说明.md", f"# 说明\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is True, f"无关主题不能因疑问框架误答：{content[:200]}"
+    _assert_structured_refusal(content)
+    assert data["refusal_reason"]

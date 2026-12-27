@@ -127,6 +127,11 @@ export function useHomeData() {
     }
   }, [])
 
+  // 首页的知识库刷新（新建、失败重试）都要同步重拉建议，避免展示过期标题或长期隐藏。
+  const reloadKbs = useCallback(async () => {
+    await Promise.all([loadKbs(), loadSuggestions()])
+  }, [loadKbs, loadSuggestions])
+
   useEffect(() => {
     void loadKbs()
     void loadSuggestions()
@@ -151,7 +156,7 @@ export function useHomeData() {
     kbs,
     kbsLoading,
     kbsError,
-    reloadKbs: loadKbs,
+    reloadKbs,
     conversations,
     convLoading,
     convError,
@@ -167,6 +172,5 @@ export function useHomeData() {
     modelsError,
     reloadModels: loadModels,
     suggestions,
-    reloadSuggestions: loadSuggestions,
   }
 }
