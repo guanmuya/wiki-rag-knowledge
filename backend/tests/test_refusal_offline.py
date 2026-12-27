@@ -676,3 +676,68 @@ def test_offline_natural_phrasing_partial_multi_question_keeps_relevant_part(
     assert "加班餐补标准是多少" in content
     assert "[2]" not in content and "[3]" not in content
     assert not content.startswith(REFUSAL_LEAD)
+
+
+# ------------------------------------------------- Build 第 5 轮：疑问句法框架与数值混排回归（评审补充）
+@pytest.mark.parametrize("question, doc_text, expected_text", [
+    # 评审原例 1：数值后面带「吗」，不能切出带「有」尾巴的「差旅住宿标准有」去硬匹配
+    ("差旅住宿标准有 600 元吗？", "差旅住宿标准：一线城市 600 元。", "600 元"),
+    # 数值后的其他普通是非疑问形式
+    ("差旅住宿标准是 600 元吗？", "差旅住宿标准：一线城市 600 元。", "600 元"),
+    ("差旅住宿标准是不是 600 元？", "差旅住宿标准：一线城市 600 元。", "600 元"),
+    ("一线城市住宿上限有 600 元吗？", "一线城市住宿上限 600 元每晚。", "600 元每晚"),
+])
+def test_offline_yes_no_after_value_matches_policy_evidence(
+        app_client, admin_headers, offline_llm, question, doc_text, expected_text):
+    """数值后接「吗 / 是不是 / 是…吗」的是非问句应识别主题，不因中间数值而误拒。"""
+    kb = _single_doc_kb(app_client, admin_headers, "标准.md", f"# 标准\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is False, f"有依据的是非问句不应误拒：{content[:240]}"
+    assert data["refusal_reason"] == ""
+    assert expected_text in content
+    assert not content.startswith(REFUSAL_LEAD)
+
+
+@pytest.mark.parametrize("question, doc_text, expected_text", [
+    # 评审原例 2：疑问尾缀「有吗」紧跟在主题后
+    ("年假有吗？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    # 评审原例 3：疑问框架「是不是」被数值隔开（不应当切成「年假是不」）
+    ("年假是不是 5 天？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    # 同族：「有没有 / 能不能 / 是否」被数值或补充成分隔开
+    ("差旅住宿标准有没有 600 元？", "差旅住宿标准：一线城市 600 元。", "600 元"),
+    ("年假是不是每年 5 天？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    ("年假能不能达到 5 天？", "年假管理办法：正式员工每年享有带薪年假 5 天。", "5 天"),
+    # 疑问框架在句首，后面跟主题（如「怎么报销差旅费」对应报销制度）
+    ("怎么报销差旅费？", "差旅报销规定：差旅费需在返回后十个工作日内提交报销。", "十个工作日"),
+])
+def test_offline_interrogative_phrase_separated_from_topic_matches(
+        app_client, admin_headers, offline_llm, question, doc_text, expected_text):
+    """疑问短语（有吗 / 是不是 / 有没有 / 能不能 / 怎么）与主题被数值或小句隔开时不误拒。"""
+    kb = _single_doc_kb(app_client, admin_headers, "制度.md", f"# 制度\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is False, f"疑问框架隔开不应误拒有依据主题：{content[:240]}"
+    assert data["refusal_reason"] == ""
+    assert expected_text in content
+    assert not content.startswith(REFUSAL_LEAD)
+
+
+@pytest.mark.parametrize("question, doc_text", [
+    # 反例保护：剥掉「有 600 元吗」等疑问框架后主题本身不支持，仍然必须拒答，不能只因数字相同就抽取
+    ("加班餐补有 600 元吗？", "差旅住宿标准：一线城市 600 元。"),
+    ("财务报销标准有 600 元吗？", "报销标准说明：差旅住宿上限 600 元每晚。"),
+    ("股票期权行权是不是 5 天？", "年假管理办法：正式员工每年享有带薪年假 5 天。"),
+])
+def test_offline_yes_no_unrelated_topic_still_refuses(
+        app_client, admin_headers, offline_llm, question, doc_text):
+    """疑问框架被正确剥离后，主题本身无实质相关证据时仍走结构化拒答（不能因数值相同误判相关）。"""
+    kb = _single_doc_kb(app_client, admin_headers, "说明.md", f"# 说明\n\n{doc_text}\n")
+    data = _ask(app_client, admin_headers, kb, question)
+    content = data["content"]
+
+    assert data["insufficient"] is True, f"无关主题不能因 yes/no 问法误答：{content[:200]}"
+    _assert_structured_refusal(content)
+    assert data["refusal_reason"]

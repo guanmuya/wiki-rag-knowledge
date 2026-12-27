@@ -33,7 +33,7 @@
 | SQLite 写锁等待 | **三档 3s / 30s / 1s**（见 §1.1） | `backend/app/config.py` 的 `BUSY_TIMEOUT_INTERACTIVE` / `BUSY_TIMEOUT_WORKER` / `BUSY_TIMEOUT_PROGRESS` | 一刀切 `busy_timeout=15000`；DESIGN.md §4.5 又写 `3s` |
 | 拿不到锁的重试次数 | `5`（`WRK_LOCK_RETRY_ATTEMPTS`，兼容别名 `WRK_LOCK_RETRY`） | `backend/app/config.py` 的 `LOCK_RETRY_ATTEMPTS` | 未进文档 |
 | 可调项 | `config.py` 中 **43 个 `WRK_*`** 环境变量（另有若干由 `desktop_entry.py` / `security.py` / `answering.py` 读取） | `backend/app/config.py`；数法与复现命令见 §1.3 | 本表旧口径 38 个；批次三（P1-8）把它写成 41（算式给的是 38 + 5 = 43，属笔误，见下方注）；README §5 漏列 11 个（见 §1.2） |
-| 后端测试基线 | **855 passed, 1 skipped**（见 §2） | 本机实跑，原始输出 `docs/evidence/pytest-baseline.txt`；CI 状态见 §2.1 | 六份文档 8 个互不相同的数字 |
+| 后端测试基线 | **868 passed, 1 skipped**（见 §2） | 本机实跑，原始输出 `docs/evidence/pytest-baseline.txt`；CI 状态见 §2.1 | 六份文档 8 个互不相同的数字 |
 
 > 表里「当前值」一列在批次三（P1-8）逐条回查代码确认，批次五（文档口径收尾）又按代码重数了
 > 可调项条数；D1–D7 的结论在代码里**仍然成立**（`backend/app/config.py` 的
@@ -148,9 +148,9 @@ python -c "import re,pathlib;print(len(set(re.findall(r'\bWRK_[A-Z0-9_]+\b', pat
 | 权威环境（CI） | `windows-latest`、Python 3.13.x、依赖来自 `backend/requirements-dev.txt` + `backend/constraints.txt` |
 | 本次实测环境 | Windows 11（10.0.26100）、Python 3.13.13、pytest 9.2.0、独立临时 venv（依赖来自 `backend/requirements-dev.txt` + `backend/constraints.txt` 锁定文件） |
 | 数据隔离 | `backend/tests/conftest.py` 用独立临时目录并关闭 Worker 与预热，不污染 `data/` |
-| 当前基线 | **`855 passed, 1 skipped`** |
-| 本次实测 | v1.0.33 九项问题修复工作区（`kettu/kettu`），在提交代码树上以仓库根目录为工作目录执行 `python -m pytest backend/tests -q` 实跑：`855 passed, 1 skipped, 1 warning in 91.25s (0:01:31)` |
-| 独立佐证 | `pytest --collect-only` 收集到 **856** 项，与 `855 + 1 = 856` 一致；62 个测试文件、599 个 `def test_`、96 个 `@pytest.mark.parametrize` 参数化展开后共 856 项，可用 §2.3 同一套命令复核 |
+| 当前基线 | **`868 passed, 1 skipped`** |
+| 本次实测 | v1.0.33 九项问题修复工作区（`kettu/kettu`），在提交代码树上以仓库根目录为工作目录执行 `python -m pytest backend/tests -q`，连续两次全量实跑均为 `868 passed, 1 skipped`（耗时分别见汇总：`868 passed, 1 skipped, 1 warning in 101.17s (0:01:41)`） |
+| 独立佐证 | `pytest --collect-only` 收集到 **869** 项，与 `868 + 1 = 869` 一致；62 个测试文件、602 个 `def test_`、99 个 `@pytest.mark.parametrize` 参数化展开后共 869 项，可用 §2.3 同一套命令复核 |
 | CI 状态 | **待验（本分支尚未跑 CI）**：本轮改动 `backend/**`、`frontend/src/**`、`frontend/tests/**`、`docs/**`，本机可跑的 CI 门禁（后端 pytest、接口契约 `check:contract`、`typecheck`、`build:web`、`npm test`、`.github/scripts` 单测与 `smoke-release`）均通过；按 §2.4 第 3 条的例外处理：先记本机实跑，CI artifact 出来后覆盖本行与 §2.2。更早的 CI #33（run `42947552959`，基线 `707` 那棵树）仍是最近一次真跑过 CI 的记录 |
 
 > **为什么这里记的是本机数字，而不是 CI artifact**：§2.4 第 3 条要求从 CI artifact 取数，
@@ -169,37 +169,38 @@ python -c "import re,pathlib;print(len(set(re.findall(r'\bWRK_[A-Z0-9_]+\b', pat
 ```
 ........................................................................ [  8%]
 ........................................................................ [ 16%]
-........................................................................ [ 25%]
+........................................................................ [ 24%]
 ........................................................................ [ 33%]
-........................................................................ [ 42%]
-........................................................................ [ 50%]
-........................................................................ [ 58%]
-........................................................................ [ 67%]
-............................s........................................... [ 75%]
-........................................................................ [ 84%]
-........................................................................ [ 92%]
-................................................................         [100%]
-855 passed, 1 skipped, 1 warning in 91.25s (0:01:31)
+........................................................................ [ 41%]
+........................................................................ [ 49%]
+........................................................................ [ 57%]
+........................................................................ [ 66%]
+.........................................s.............................. [ 74%]
+........................................................................ [ 82%]
+........................................................................ [ 91%]
+........................................................................ [ 99%]
+.....                                                                    [100%]
+868 passed, 1 skipped, 1 warning in 101.17s (0:01:41)
 ```
 
-> 上面是本次最终实跑的 stdout 中的 12 行进度与最终计数行原样转录，共 13 行，
-> 与 `docs/evidence/pytest-baseline.txt` 逐行一致（该文件同为 13 行，不另行截断或改写）。
+> 上面是本次最终实跑（两次全量中的第一次）的 stdout 中的 13 行进度与最终计数行原样转录，共 14 行，
+> 与 `docs/evidence/pytest-baseline.txt` 逐行一致（该文件同为 14 行，不另行截断或改写）。
 > pytest 进程退出码为 0；若运行环境触发第三方依赖告警，`warnings summary` 段不影响通过/跳过计数。
 
 
 
 ### 2.3 数字的来龙去脉
 
-- **855 passed, 1 skipped**：`backend/tests/` 有 **62 个 `test_*.py` + 1 个 `conftest.py`**
-  （共 63 个 `.py`），文件内 **599 个 `def test_`**、**96 个 `@pytest.mark.parametrize`**；
-  参数化展开后由 `--collect-only` 实测共 **856** 项（855 passed + 1 skipped）。三条分解数字可用同一条命令复核：
+- **868 passed, 1 skipped**：`backend/tests/` 有 **62 个 `test_*.py` + 1 个 `conftest.py`**
+  （共 63 个 `.py`），文件内 **602 个 `def test_`**、**99 个 `@pytest.mark.parametrize`**；
+  参数化展开后由 `--collect-only` 实测共 **869** 项（868 passed + 1 skipped）。三条分解数字可用同一条命令复核：
   `Get-ChildItem backend/tests -Filter 'test_*.py' -Recurse`、
   `Select-String -Pattern '^\s*def test_'`、`Select-String -Pattern '@pytest\.mark\.parametrize'`。
-- **比 `784` 多 71 项的原因（含测试步 `4283719` 与 Build 步纯追加回归）**：本轮九项问题修复的测试步新增 5 个后端测试文件
+- **比 `784` 多 84 项的原因（含测试步 `4283719` 与 Build 步纯追加回归）**：本轮九项问题修复的测试步新增 5 个后端测试文件
   `test_refusal_offline.py`、`test_wiki_locked_rebuild.py`、`test_auth_change_password.py`、
   `test_friendly_errors.py`、`test_chat_suggestions.py`，覆盖行为规格 R1 / R5 / R6-5 / R8 / R9（较 `784` 增加 51 项，达 `835 passed, 1 skipped`）；
-  Build 第 2～4 轮按代码评审意见在 `test_refusal_offline.py` 末尾**纯追加**相关性边界回归测试（三轮共 **+20** 项：
-  第 2 轮 +6 项达 `841`、第 3 轮 +8 项达 `849`、第 4 轮 +6 项达 `855`，`784 + 51 + 20 = 855`），未删除或修改任何测试步断言。
+  Build 第 2～5 轮按代码评审意见在 `test_refusal_offline.py` 末尾**纯追加**相关性边界回归测试（四轮共 **+33** 项：
+  第 2 轮 +6 项达 `841`、第 3 轮 +8 项达 `849`、第 4 轮 +6 项达 `855`、第 5 轮 +13 项达 `868`，`784 + 51 + 33 = 868`），未删除或修改任何测试步断言。
 - **既有测试断言的改动口径（如实记录）**：相对 Tests 步提交 `4283719`，既有测试断言只改动了
   `backend/tests/test_wiki_input_source_race.py` 中 **1 处**人工锁定页数据库状态断言（`needs_review` → `published`，
   见 `test_human_edit_wins_over_unreported_source_deletion`，当前第 657 行；依据规格 §5.2「`status` 保持原值不变」与 §11 明确允许同步的清单）。

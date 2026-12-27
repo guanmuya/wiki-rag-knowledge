@@ -504,29 +504,23 @@ _QUESTION_LEAD_RE = re.compile(
     r"^(?:请问|请问一下|麻烦问一下|麻烦|帮我查一下|帮我|帮忙|我想知道|想问一下|想问下|"
     r"想知道|查一下|找一下|关于|有关|公司)+"
 )
-# 句尾完整疑问/查词尾缀：按「完整短语」从连续中文末尾剥离（绝不从中间切碎单词），
-# 因此「怎么规定的 / 是怎么样的 / 是多少 / 有几天 / 有哪些 / 是什么」不会把
-# 「规定」「是」等半个查词留成必命中段，同时也不产生跨词边界二元组。
-_QUESTION_TAIL_RE = re.compile(
-    r"(?:"
-    r"(?:是)?(?:怎么|怎样|如何)(?:样|规定|办|办理|算|计算|执行|操作|申请|走)?(?:的)?"
-    r"|(?:是)?(?:有)?(?:哪些|什么)(?:规定|要求|标准)?"
-    r"|(?:是)?(?:有)?(?:多少|几(?:天|号|次|件|个|成|倍)?|多久|多长时间)(?:钱)?"
-    r"|(?:是)?(?:为什么|为啥|为何)"
-    r"|(?:是否|能否|有没有|有没|可不可以|能不能)"
-    r"|[吗嘛呢吧啊呀的]+"
-    r"|了|是"
-    r")+$"
+# 强疑问标记（疑问词、正反疑问框架与句末语气词）：在一个中文子句里，主题名词短语通常
+# 位于第一个强疑问标记之前（如「年假是不是 5 天」的「年假」、「一线城市住宿上限是多少」的
+# 「一线城市住宿上限」）。按标记位置截取，疑问词后面的数值、「吗」「规定」等都不再进入主题。
+_STRONG_QUESTION_RE = re.compile(
+    r"是不是|有没有|有没|可不可以|能不能|是否|能否|可否|"
+    r"怎么样|什么样|怎么|怎样|如何|什么|多少|几(?:天|号|次|件|个|折|点|年|月)|"
+    r"哪些|哪个|哪里|哪儿|为什么|为啥|为何|吗|呢"
 )
-# 句中多字疑问/泛词（含单字助词「的」）作为分隔符切开子句；不用单字「和 / 有」切分，
-# 避免切断「和尚」「含有」等正常词，也绝不把分隔符两侧的字拼接成新词。
-_SEGMENT_SEP_WORDS = (
-    "怎么", "怎样", "如何", "什么", "多少", "哪些", "为什么", "有没有", "是否", "能否",
-    "没有", "可以", "以及", "还是", "或者", "相关", "这个", "那个", "他们", "我们", "你们",
-    "需要", "进行", "的",
-)
-_SEGMENT_SEP_RE = re.compile(
-    "|".join(re.escape(w) for w in sorted(_SEGMENT_SEP_WORDS, key=len, reverse=True))
+# 弱谓语助动词（有 / 是 / 会 / 能）：后接数字、空格、「不 / 的 / 几 / 吗 / 呢」或子句末尾时，
+# 是引出数值或判断的疑问谓语（如「差旅住宿标准有 600 元吗」的「有」），从这里截断主题。
+_WEAK_PREDICATE_RE = re.compile(r"[有是会能](?=\s|\d|不|的|吗|呢|几|$)")
+# 纯数字（含数字+量词）token 是被询问的数值或条件参数，不是主题名词本身。
+_NUMBER_VALUE_RE = re.compile(r"^\d+(?:\.\d+)?(?:元|块|天|号|年|月|日|小时|分钟|次|件|个|折|%|％)?$")
+# 「怎么报销差旅费」这类疑问词在句首的问句：疑问词后紧接常见动作动词且后面还有宾语时，
+# 跳过领起动作动词，取后面的名词宾语作为主题。
+_LEADING_VERB_RE = re.compile(
+    r"^(?:规定|办理|报销|申请|申领|领取|开具|提交|查询|计算|预约|退款|退货|付款|缴费)(.+)$"
 )
 _EN_FILLERS = frozenset({
     "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
@@ -541,49 +535,87 @@ _CATEGORY_HEADS = ("类型", "种类", "分类", "类别", "品种", "型号", "
 # 同一主题的制度/属性说法常互换（如用户问「住宿标准」、文档写「住宿上限」）：
 # 只允许「核心词 + 同组属性词」的完整连续词组互换，绝不退化成裸核心词去撞无关句。
 _ATTR_DIM_WORDS = (
+    "管理办法", "管理规定", "管理制度", "实施细则",
     "标准", "上限", "限额", "额度", "规定", "办法", "制度",
     "流程", "要求", "条件", "手续", "说明",
 )
 _QUANTITY_ASK_RE = re.compile(r"多少|几|多久|限额|上限|标准|比例|折扣|费用|金额|天数")
 
 
-def _strip_question_edges(run: str) -> str:
-    """循环剥掉连续中文片段首尾的礼貌前缀与完整疑问尾缀。"""
+def _strip_polite_lead(s: str) -> str:
     prev = None
-    while run and run != prev:
-        prev = run
-        run = _QUESTION_LEAD_RE.sub("", run)
-        run = _QUESTION_TAIL_RE.sub("", run)
-    return run
+    while s and s != prev:
+        prev = s
+        s = _QUESTION_LEAD_RE.sub("", s)
+        s = re.sub(r"[吗呢嘛吧啊呀的]+$", "", s)
+    return s
+
+
+def _topic_np_from_run(run: str) -> str:
+    """从一个中文连续片段中提取主题名词短语（截断在第一个疑问标记/弱谓语之前）。"""
+    cut = len(run)
+    m = _STRONG_QUESTION_RE.search(run)
+    if m:
+        cut = min(cut, m.start())
+    m2 = _WEAK_PREDICATE_RE.search(run)
+    if m2:
+        cut = min(cut, m2.start())
+    head = re.sub(r"[是有会能]+$", "", run[:cut])
+    head = _strip_polite_lead(head)
+    # 「公司的年假」之类带「的」定语：取右侧中心语（长度 ≥2 时），保留完整名词边界。
+    if "的" in head:
+        tail = _strip_polite_lead(head.split("的")[-1])
+        if len(tail) >= 2:
+            head = tail
+    return head
+
+
+def _after_leading_question(s_lead: str, match_end: int) -> str:
+    """疑问词在句首时，提取疑问词后的名词性宾语作为主题。"""
+    rest = s_lead[match_end:]
+    rest = re.split(r"[吗呢的]", rest)[0]
+    rest = re.sub(r"^(?:是|有|来|说)+", "", rest)
+    m_verb = _LEADING_VERB_RE.match(rest)
+    if m_verb and len(m_verb.group(1)) >= 2:
+        return m_verb.group(1)
+    return rest
 
 
 def _question_clauses(text: str) -> list[list[str]]:
-    """把原始问题切成子句，每个子句拆成完整实质短语段（有序、去重，不跨边界拼接）。
+    """按问号/标点拆子句，每个子句提取一个完整的主题名词短语（或一个英文主题词）。
 
-    切分顺序：按标点断子句 → 剥句首礼貌词与句尾完整疑问尾缀 → 句中遇到多字疑问/
-    泛词或「的」时作为分隔符切段 → 每段再剥一次首尾残余尾缀，保留长度 ≥2 的片段。
-    这样「住宿标准是怎么规定的？」只得到 `['住宿标准']`，而「财务报销标准是什么？」
-    得到 `['财务报销标准']`，不会切出「务报」也不会多出「规定」「是」等碎片段。
+    每个子句取一个完整的主题段参与匹配，而不是把子句拆成多个碎片再 AND：
+    - 既不会把「吗 / 有 / 是不是 / 数值」等疑问成分留在主题里造成误拒；
+    - 也不会把「财务报销标准」「工作下住宿上限」切碎成二元组或跨边界拼接；
+    - 多个子句（如「住宿标准是多少？加班餐补标准是多少？」）各自带自己的主题段，
+      由 `relevant_evidence_for_question` 按子句粒度筛选各自相关的证据。
     """
     clauses: list[list[str]] = []
     for raw in _SUBQUESTION_SPLIT_RE.split(text or ""):
         raw = raw.strip()
         if not raw:
             continue
-        segs: list[str] = []
         for tok in _CLAUSE_TOKEN_RE.findall(raw):
             if tok[0].isascii():
+                if _NUMBER_VALUE_RE.match(tok):
+                    continue
                 tl = tok.lower()
-                if len(tl) >= 2 and tl not in _EN_FILLERS and tl not in segs:
-                    segs.append(tl)
+                if len(tl) >= 2 and tl not in _EN_FILLERS:
+                    clauses.append([tl])
+                    break
                 continue
-            cleaned = _strip_question_edges(tok)
-            for piece in _SEGMENT_SEP_RE.split(cleaned):
-                p = _strip_question_edges(piece.strip())
-                if len(p) >= 2 and p not in segs:
-                    segs.append(p)
-        if segs:
-            clauses.append(segs)
+            s_lead = _strip_polite_lead(tok)
+            m_q = _STRONG_QUESTION_RE.match(s_lead)
+            if m_q and m_q.start() == 0:
+                cand = _after_leading_question(s_lead, m_q.end())
+                if len(cand) >= 2:
+                    clauses.append([cand])
+                    break
+                continue
+            cand = _topic_np_from_run(tok)
+            if len(cand) >= 2:
+                clauses.append([cand])
+                break
     return clauses
 
 
@@ -646,10 +678,10 @@ def relevant_evidence_for_question(question: str,
                                    evidence: list[retrieval.Evidence]) -> list[retrieval.Evidence]:
     """按用户原始问题筛选有实质相关性的证据（不依赖补充检索改写词的覆盖率）。
 
-    判据：原始问题剥掉完整疑问尾缀与句中泛词后的某个子句，其所有实质短语段都按
-    同一主题的完整表述命中（多段并列须全部命中；整段连续匹配优先，同核心词的
-    制度/属性词组可互换，如「住宿标准」匹配「住宿上限」，但不撞「类型」等类别扩展词）。
-    没有任何子句满足时返回空，由上层走统一结构化拒答。
+    判据：原始问题每个子句的主题名词短语（`_question_clauses` 已剥离疑问框架与数值参数）
+    有一个在证据标题或正文中按同一主题完整表述命中即可：整段连续匹配优先，同核心词的
+    制度/属性词组可互换（如「住宿标准」匹配「住宿上限」），但不撞「类型」等类别扩展词，
+    也不允许段内跳字拼接。没有任何子句主题命中时返回空，由上层走统一结构化拒答。
     """
     clauses = _question_clauses(question)
     if not clauses or not evidence:
