@@ -21,7 +21,7 @@ pnpm test
 | 文件 | 内容 | 用例数 |
 | --- | --- | --- |
 | `tests/e2e.test.mjs` | 真实 Chromium + Vite 的主链路 E2E（后端换成确定性 mock） | 5 |
-| `tests/home.test.mjs` | 真实 Chromium + Vite：方向 C 对话优先首页（一步式提问与交接单边界、空状态与禁用态、头像菜单键盘模型、错误重试、新建知识库立即关闭、小卡语义；`partial` 库首页徽标计数、真实建议与隐藏边界） | 13 |
+| `tests/home.test.mjs` | 真实 Chromium + Vite：方向 C 对话优先首页（一步式提问与交接单边界、空状态与禁用态、头像菜单键盘模型、错误重试、新建知识库立即关闭、小卡语义；`partial` 库首页徽标计数、真实建议与隐藏边界、知识库列表重试同步重拉建议） | 14 |
 | `tests/chat-suggestions.test.mjs` | 真实 Chromium + Vite：助手消息的可点击建议问题（历史消息与流式结算、点击只填入不自动发送、刷新后仍可用、resource/缺字段不产生按钮） | 2 |
 | `tests/dialogs-and-forms.test.mjs` | 真实 Chromium + Vite：模型设置弹窗的供应商显示（R3）、弹窗关闭过程不闪「错误的下一个对话框」（R4）、供应商/模型弹窗错误随输入清除（R7-6） | 10 |
 | `tests/auth-and-forms.test.mjs` | 真实 Chromium + Vite：首次登录强制改密后自动重新登录与失败兜底（R6）、初始化/新建知识库/新建用户/重置密码/登录页表单错误随输入清除（R7-1~5） | 9 |
